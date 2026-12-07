@@ -24,12 +24,43 @@ Modulet janë ndarje vertikale: çdo modul ka paketat e veta në çdo shtresë.
 
 Rregullat e varësisë mbrohen nga testet në `LabFlow.Tests/Architecture` (`dotnet test`). Ato duhet të kalojnë para se të shtohet klasa e parë e modulit.
 
+## Teknologjitë
+
+- .NET 10 (SDK i fiksuar te `global.json`), C#
+- ASP.NET Core Web API me kontrollues
+- PostgreSQL, në Docker Compose për zhvillim lokal
+- xUnit dhe NetArchTest.Rules për testet e arkitekturës
+
 ## Nisja lokale
+
+Kërkohet .NET 10 SDK (`dotnet --list-sdks` duhet të shfaqë `10.0.x`).
+
+```bash
+git clone https://github.com/Altin-Mullabazi/LabFlow.git
+cd LabFlow
+dotnet build
+dotnet test               # testet e arkitekturës
+```
+
+Databaza (konfigurimi i Docker Compose mirëmbahet nga Çelik Salihu):
 
 ```bash
 docker compose up -d      # PostgreSQL
-dotnet test               # testet e arkitekturës
 dotnet run --project LabFlow.Api
 ```
 
-Dokumentet (modeli konceptual, SAD, DDD) ndodhen në `docs/`.
+## Dokumentet
+
+Dokumentet autoritare ndodhen në `docs/`:
+
+- `docs/LabFlow_SAD.md`: Software Architecture Document
+- `docs/LabFlow_DDD.md`: Detailed Design Document (seksioni 3: paketat dhe rregullat e varësisë)
+- modeli konceptual
+
+## Përgjegjësitë
+
+| Anëtari | Moduli | Përgjegjësitë |
+|---|---|---|
+| Altin Mullabazi | M1 Patient Portal | të gjitha paketat `PatientPortal` në katër projektet; `Application.Shared` (ndërfaqet), `InProcessEventPublisher`, `SystemClock`, `AuditLog`, `Api.Middleware`, `Program.cs`, testet e arkitekturës, README |
+| Çelik Salihu | M2 Lab Processing | të gjitha paketat `LabProcessing` në katër projektet; `Domain.Shared`, `LabFlowDbContext`, `EfUnitOfWork`, `Api.Security`, `StaffAuthService`, `docker-compose` |
+| Të dy | — | skeleti i përbashkët, modeli konceptual, SAD, DDD |
