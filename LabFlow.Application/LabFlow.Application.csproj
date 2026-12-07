@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>LabFlow.Application</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Application referon vetëm Domain; nuk referon Infrastructure (rregulli L2). -->
+    <ProjectReference Include="..\LabFlow.Domain\LabFlow.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

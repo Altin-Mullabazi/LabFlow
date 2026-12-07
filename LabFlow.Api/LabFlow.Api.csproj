@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>LabFlow.Api</AssemblyName>
+    <RootNamespace>LabFlow.Api</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LabFlow.Application\LabFlow.Application.csproj" />
+    <!-- Infrastructure referohet vetëm për composition root (Composition/): lidhja e porteve me implementimet.
+         Kontrolluesit nuk e përdorin (rregulli L4). -->
+    <ProjectReference Include="..\LabFlow.Infrastructure\LabFlow.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

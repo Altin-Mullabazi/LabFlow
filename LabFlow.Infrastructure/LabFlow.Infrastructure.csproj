@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>LabFlow.Infrastructure</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Infrastructure implementon portat e Application dhe përdor Domain; nuk referon Api (rregulli L3).
+         Paketat (EF Core, Npgsql, Identity) shtohen kur të implementohet persistenca. -->
+    <ProjectReference Include="..\LabFlow.Application\LabFlow.Application.csproj" />
+    <ProjectReference Include="..\LabFlow.Domain\LabFlow.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

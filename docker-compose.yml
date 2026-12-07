@@ -1,0 +1,17 @@
+# PostgreSQL për zhvillim lokal. Aplikacioni .NET ekzekutohet lokalisht (jo në kontejner).
+# Nisja: docker compose up -d      Ndalimi: docker compose down
+services:
+  db:
+    image: postgres:16
+    container_name: labflow-db
+    environment:
+      POSTGRES_DB: labflow
+      POSTGRES_USER: labflow
+      POSTGRES_PASSWORD: ${LABFLOW_DB_PASSWORD:-labflow_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - labflow-db-data:/var/lib/postgresql/data
+
+volumes:
+  labflow-db-data:

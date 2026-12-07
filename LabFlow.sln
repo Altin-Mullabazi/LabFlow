@@ -3,11 +3,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.36121.58
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.API", "LabFlow\LabFlow.csproj", "{A4CD9E4C-3EA1-4FBB-A140-988E030E00DE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Api", "LabFlow.Api\LabFlow.Api.csproj", "{A4CD9E4C-3EA1-4FBB-A140-988E030E00DE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Business", "LabFlow.Business\LabFlow.Business.csproj", "{D617E618-75DF-44DB-A73C-24008240AFC0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Application", "LabFlow.Application\LabFlow.Application.csproj", "{D617E618-75DF-44DB-A73C-24008240AFC0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Data", "LabFlow.Data\LabFlow.Data.csproj", "{B19488F6-88BC-46DD-8AA0-4E8BFF5EEBF3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Infrastructure", "LabFlow.Infrastructure\LabFlow.Infrastructure.csproj", "{B19488F6-88BC-46DD-8AA0-4E8BFF5EEBF3}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LabFlow.Domain", "LabFlow.Domain\LabFlow.Domain.csproj", "{CA423D2E-A4E7-4BE8-9B33-1F56C9F717D1}"
 EndProject
