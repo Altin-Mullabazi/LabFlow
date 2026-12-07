@@ -361,3 +361,11 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# LabFlow: local secrets and environment files (never commit)
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+appsettings.local.json
+secrets.json
