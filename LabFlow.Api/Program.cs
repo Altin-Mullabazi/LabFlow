@@ -4,6 +4,8 @@ using LabFlow.Api.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<HttpExceptionHandler>();
 builder.Services.AddPortalRateLimiting(builder.Configuration);
@@ -18,7 +20,12 @@ app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseAuthorization();
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapHealthChecks("/health");
 
 app.Run();

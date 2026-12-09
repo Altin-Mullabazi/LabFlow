@@ -1,3 +1,4 @@
+using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.Shared;
 
 namespace LabFlow.Api.Composition;
@@ -16,6 +17,10 @@ public static class CompositionRoot
             ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:LabFlow' is not configured.");
 
         services.AddSharedInfrastructure(connectionString);
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        // Handler-at regjistrohen nga modulet me services.AddEventHandler<TEvent, THandler>().
+        services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
 
         // TODO: AddPatientPortal... (M1), AddLabProcessing... (M2)
         return services;

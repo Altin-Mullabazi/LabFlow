@@ -16,4 +16,9 @@
     <ProjectReference Include="..\LabFlow.Infrastructure\LabFlow.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Dokumenti OpenAPI, i hapur vetëm në Development (pa Swagger UI). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+
 </Project>
