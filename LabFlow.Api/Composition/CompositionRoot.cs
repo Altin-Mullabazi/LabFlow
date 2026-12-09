@@ -1,3 +1,5 @@
+using LabFlow.Infrastructure.Shared;
+
 namespace LabFlow.Api.Composition;
 
 /// <summary>
@@ -9,7 +11,13 @@ public static class CompositionRoot
 {
     public static IServiceCollection AddLabFlow(this IServiceCollection services, IConfiguration configuration)
     {
-        // TODO (pas miratimit të ndarjes së Shared): AddShared(), AddPatientPortal..., AddLabProcessing...
+        // ConnectionStrings:LabFlow vjen nga appsettings.json dhe mbishkruhet nga user-secrets ose env.
+        var connectionString = configuration.GetConnectionString("LabFlow")
+            ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:LabFlow' is not configured.");
+
+        services.AddSharedInfrastructure(connectionString);
+
+        // TODO: AddPatientPortal... (M1), AddLabProcessing... (M2)
         return services;
     }
 }
