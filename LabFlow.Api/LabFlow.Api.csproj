@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>LabFlow.Api</AssemblyName>
     <RootNamespace>LabFlow.Api</RootNamespace>
+    <UserSecretsId>labflow-api-f80f2325-0838-4f94-b1a9-44437ccaab46</UserSecretsId>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>

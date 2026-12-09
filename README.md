@@ -29,25 +29,62 @@ Rregullat e varësisë mbrohen nga testet në `LabFlow.Tests/Architecture` (`dot
 - .NET 10 (SDK i fiksuar te `global.json`), C#
 - ASP.NET Core Web API me kontrollues
 - PostgreSQL, në Docker Compose për zhvillim lokal
-- xUnit dhe NetArchTest.Rules për testet e arkitekturës
+- EF Core me Npgsql (vetëm në `LabFlow.Infrastructure`), emrat në `snake_case`
+- xUnit dhe NetArchTest.Rules për testet e arkitekturës; Testcontainers (PostgreSQL) për testet e integrimit
 
-## Nisja lokale
+## Zhvillimi lokal
 
-Kërkohet .NET 10 SDK (`dotnet --list-sdks` duhet të shfaqë `10.0.x`).
+Kërkohen .NET 10 SDK (versioni te `global.json`; `dotnet --list-sdks`) dhe Docker Desktop.
 
 ```bash
 git clone https://github.com/Altin-Mullabazi/LabFlow.git
 cd LabFlow
 dotnet build
-dotnet test               # testet e arkitekturës
 ```
 
-Databaza (konfigurimi i Docker Compose mirëmbahet nga Çelik Salihu):
+### Databaza
+
+PostgreSQL 16 ekzekutohet në Docker Compose (konfigurimi mirëmbahet nga Çelik Salihu). Përdoruesi, fjalëkalimi,
+baza dhe porti te `docker-compose.yml` përputhen me `ConnectionStrings:LabFlow` te `LabFlow.Api/appsettings.json`.
+Këto vlera janë vetëm për zhvillim.
 
 ```bash
-docker compose up -d      # PostgreSQL
-dotnet run --project LabFlow.Api
+docker compose up -d      # nis PostgreSQL; `docker compose ps` duhet të tregojë "healthy"
+docker compose down       # e ndal, të dhënat mbeten në volumin labflow-db-data
+docker compose down -v    # e ndal dhe e fshin volumin: databaza rikrijohet nga e para te nisja tjetër
 ```
+
+Skema krijohet me `EnsureCreated` në Fazën A; migrimet nuk përdoren ende.
+
+### Sekretet (user-secrets)
+
+Vlerat lokale që ndryshojnë nga `appsettings.json`, si dhe çelësat dhe fjalëkalimet, vendosen me user-secrets.
+`LabFlow.Api` e ka tashmë `UserSecretsId`, prandaj `init` nevojitet vetëm nëse mungon. Sekretet ruhen jashtë repo-s
+(në profilin e përdoruesit). Mos i commit-o kurrë çelësa ose fjalëkalime reale.
+
+```bash
+dotnet user-secrets init --project LabFlow.Api
+dotnet user-secrets set "ConnectionStrings:LabFlow" "Host=localhost;Port=5432;Database=labflow;Username=labflow;Password=<fjalëkalimi-lokal>" --project LabFlow.Api
+dotnet user-secrets set "Jwt:Key" "<çelës-i-gjatë-i-rastësishëm>" --project LabFlow.Api
+dotnet user-secrets set "Admin:Password" "<fjalëkalim-lokal>" --project LabFlow.Api
+dotnet user-secrets list --project LabFlow.Api
+```
+
+Variablat e mjedisit kanë përparësi edhe ndaj user-secrets, p.sh. `ConnectionStrings__LabFlow`.
+
+```bash
+dotnet run --project LabFlow.Api   # http://localhost:5025/health
+```
+
+### Testet
+
+```bash
+dotnet test
+```
+
+Ekzekutohen testet e arkitekturës (`LabFlow.Tests/Architecture`), testet njësi të Domain (`LabFlow.Tests/Domain`) dhe
+testet e integrimit (`LabFlow.Tests/Integration`). Testet e integrimit nisin vetë një kontejner PostgreSQL me
+Testcontainers, prandaj Docker Desktop duhet të jetë duke punuar. Nuk kanë nevojë për `docker compose up`.
 
 ## Dokumentet
 

@@ -1,5 +1,6 @@
 # PostgreSQL për zhvillim lokal. Aplikacioni .NET ekzekutohet lokalisht (jo në kontejner).
-# Nisja: docker compose up -d      Ndalimi: docker compose down
+# Nisja: docker compose up -d      Ndalimi: docker compose down      Databazë e re: docker compose down -v
+# Vlerat janë vetëm për zhvillim dhe përputhen me ConnectionStrings:LabFlow te LabFlow.Api/appsettings.json.
 services:
   db:
     image: postgres:16
@@ -12,6 +13,12 @@ services:
       - "5432:5432"
     volumes:
       - labflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labflow -d labflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
 volumes:
   labflow-db-data:
