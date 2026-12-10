@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- Dokumenti OpenAPI, i hapur vetëm në Development (pa Swagger UI). -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <!-- Vërtetimi i token-it JWT të stafit (Api.Security). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,7 @@
+using LabFlow.Api.Security;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.Shared;
+using LabFlow.Infrastructure.Shared.Identity;
 
 namespace LabFlow.Api.Composition;
 
@@ -21,6 +23,8 @@ public static class CompositionRoot
         services.AddScoped<IAuditLog, AuditLog>();
         // Handler-at regjistrohen nga modulet me services.AddEventHandler<TEvent, THandler>().
         services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
+        // Autentifikimi i stafit: Identity (Infrastructure) + JWT, CurrentUser dhe politikat (Api.Security).
+        services.AddStaffAccounts(configuration).AddStaffSecurity(configuration);
 
         // TODO: AddPatientPortal... (M1), AddLabProcessing... (M2)
         return services;

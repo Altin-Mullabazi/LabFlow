@@ -154,7 +154,7 @@ public class StaffAccountGatewayTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped<LabFlowDbContext>(_ => _db.NewContext());
-        services.AddStaffAccounts();
+        services.AddStaffAccounts(new ConfigurationBuilder().Build());
         services.AddSingleton<IEmployeeRoleReader>(_roles);
         return services.BuildServiceProvider();
     }

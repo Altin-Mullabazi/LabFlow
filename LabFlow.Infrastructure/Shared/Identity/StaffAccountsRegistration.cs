@@ -1,5 +1,6 @@
 using LabFlow.Application.Shared.Auth;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -12,9 +13,10 @@ public static class StaffAccountsRegistration
 
     /// <summary>
     /// Identity for staff accounts on <see cref="LabFlowDbContext"/>, the gateway, the token service and the
-    /// administrator seeder. <see cref="StaffTokenOptions"/> are bound by the web host (Api.Security).
+    /// administrator seeder (Admin:Email, Admin:Password from <paramref name="configuration"/>).
+    /// <see cref="StaffTokenOptions"/> are bound by the web host (Api.Security).
     /// </summary>
-    public static IServiceCollection AddStaffAccounts(this IServiceCollection services)
+    public static IServiceCollection AddStaffAccounts(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddIdentityCore<StaffUser>(options =>
             {
@@ -29,7 +31,7 @@ public static class StaffAccountsRegistration
         services.AddScoped<IStaffAccountGateway, IdentityStaffAccountGateway>();
         services.TryAddScoped<IEmployeeRoleReader, UnknownEmployeeRoleReader>(); // M2 registers the real reader
         services.AddSingleton<IStaffTokenService, StaffTokenService>();
-        services.AddScoped<StaffAdministratorSeeder>();
+        services.AddScoped(sp => new StaffAdministratorSeeder(sp.GetRequiredService<IStaffAccountGateway>(), configuration));
         return services;
     }
 }
