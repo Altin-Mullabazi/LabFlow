@@ -1,5 +1,7 @@
 using System.Reflection;
 using LabFlow.Domain.Shared;
+using LabFlow.Infrastructure.Shared.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LabFlow.Infrastructure.Shared;
@@ -10,8 +12,9 @@ namespace LabFlow.Infrastructure.Shared;
 /// <see cref="IEntityTypeConfiguration{TEntity}"/> classes, loaded with <c>ApplyConfigurationsFromAssembly</c>.
 /// Conventions for the whole model: snake_case names, enums stored as text, and
 /// <see cref="AggregateRoot.Version"/> as the optimistic concurrency token of every aggregate root.
+/// It also holds the Identity tables of staff accounts (<see cref="StaffUser"/>), named in snake_case.
 /// </summary>
-public class LabFlowDbContext : DbContext
+public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
 {
     public LabFlowDbContext(DbContextOptions<LabFlowDbContext> options) : base(options) { }
 
@@ -34,6 +37,9 @@ public class LabFlowDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Identity tables for staff accounts (no role tables: the role comes from Employee.Role).
+        base.OnModelCreating(modelBuilder);
+
         foreach (var assembly in ConfigurationAssemblies.Distinct())
         {
             modelBuilder.ApplyConfigurationsFromAssembly(assembly);

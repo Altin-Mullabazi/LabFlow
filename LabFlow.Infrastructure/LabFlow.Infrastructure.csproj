@@ -15,9 +15,14 @@
 
   <ItemGroup>
     <!-- EF Core dhe Npgsql lejohen vetëm në Infrastructure (rregullat L1, L2). -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <!-- Identity (llogaritë e stafit) dhe JWT jetojnë vetëm në Infrastructure (DDD 0.7). -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <!-- Versioni transitiv 10.0.2 (nga Microsoft.IdentityModel.Tokens) ka dobësi të njohur: GHSA-jhxf-6qff-p2jg. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
