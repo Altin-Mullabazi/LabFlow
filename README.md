@@ -66,11 +66,29 @@ Vlerat lokale që ndryshojnë nga `appsettings.json`, si dhe çelësat dhe fjal�
 dotnet user-secrets init --project LabFlow.Api
 dotnet user-secrets set "ConnectionStrings:LabFlow" "Host=localhost;Port=5432;Database=labflow;Username=labflow;Password=<fjalëkalimi-lokal>" --project LabFlow.Api
 dotnet user-secrets set "Jwt:Key" "<çelës-i-gjatë-i-rastësishëm>" --project LabFlow.Api
+dotnet user-secrets set "Admin:Email" "<email-i-administratorit>" --project LabFlow.Api
 dotnet user-secrets set "Admin:Password" "<fjalëkalim-lokal>" --project LabFlow.Api
 dotnet user-secrets list --project LabFlow.Api
 ```
 
-Variablat e mjedisit kanë përparësi edhe ndaj user-secrets, p.sh. `ConnectionStrings__LabFlow`.
+| Çelësi | Përdorimi |
+|---|---|
+| `ConnectionStrings:LabFlow` | Lidhja me PostgreSQL; nevojitet vetëm nëse ndryshon nga `appsettings.json`. |
+| `Jwt:Key` | Çelësi HMAC i token-it JWT të stafit, **të paktën 32 karaktere**. Pa të aplikacioni nuk niset. |
+| `Admin:Email`, `Admin:Password` | Llogaria e administratorit të parë. Fjalëkalimi: të paktën 10 karaktere, me shkronjë të madhe, të vogël, shifër dhe simbol. |
+
+Një çelës i rastësishëm për `Jwt:Key` mund të krijohet në PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+Opsionale te seksioni `Jwt` (kanë vlera të paracaktuara): `Issuer` (`LabFlow`), `Audience` (`LabFlow.Staff`) dhe
+`LifetimeMinutes` (15). Nuk ka refresh token: kur skadon token-i, përdoruesi hyn përsëri
+(`POST /api/staff/auth/login`). Seed-i i administratorit lidhet me nisjen e aplikacionit kur të ekzistojë entiteti
+`Employee` (M2), sepse roli merret vetëm nga `Employee.Role`.
+
+Variablat e mjedisit kanë përparësi edhe ndaj user-secrets, p.sh. `ConnectionStrings__LabFlow` ose `Jwt__Key`.
 
 ```bash
 dotnet run --project LabFlow.Api   # http://localhost:5025/health
