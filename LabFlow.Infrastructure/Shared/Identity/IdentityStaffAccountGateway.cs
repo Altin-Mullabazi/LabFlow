@@ -111,6 +111,10 @@ public sealed class IdentityStaffAccountGateway : IStaffAccountGateway
         {
             throw new ConflictException("A login account with the same employee or email already exists.");
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23503" })
+        {
+            throw new ConflictException($"Employee {employeeId} does not exist.");
+        }
 
         if (result.Succeeded)
         {

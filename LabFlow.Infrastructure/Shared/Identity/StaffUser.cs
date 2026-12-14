@@ -9,7 +9,7 @@ namespace LabFlow.Infrastructure.Shared.Identity;
 /// </summary>
 public class StaffUser : IdentityUser<int>
 {
-    /// <summary>The employee this account belongs to (unique). FK to the employee table is added with the Employee entity.</summary>
+    /// <summary>The employee this account belongs to (unique, foreign key to <c>employee</c>).</summary>
     public int EmployeeId { get; set; }
 
     public bool IsActive { get; set; } = true;

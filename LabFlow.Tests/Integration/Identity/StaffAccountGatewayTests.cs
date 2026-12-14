@@ -3,6 +3,7 @@ using LabFlow.Application.Shared.Exceptions;
 using LabFlow.Infrastructure.Shared;
 using LabFlow.Infrastructure.Shared.Identity;
 using LabFlow.Tests.Integration.Concurrency;
+using LabFlow.Tests.Integration.LabProcessing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -96,7 +97,16 @@ public class StaffAccountGatewayTests
         var (gateway, employeeId, email) = await NewAccount();
 
         await Assert.ThrowsAsync<ConflictException>(() => gateway.CreateAccount(employeeId, NewEmail(), Password));
-        await Assert.ThrowsAsync<ConflictException>(() => gateway.CreateAccount(NewEmployeeId(), email, Password));
+        var otherEmployeeId = await NewEmployeeId();
+        await Assert.ThrowsAsync<ConflictException>(() => gateway.CreateAccount(otherEmployeeId, email, Password));
+    }
+
+    [Fact]
+    public async Task An_account_for_an_employee_that_does_not_exist_is_a_conflict()
+    {
+        using var scope = Services().CreateScope();
+
+        await Assert.ThrowsAsync<ConflictException>(() => Gateway(scope).CreateAccount(int.MaxValue, NewEmail(), Password));
     }
 
     [Fact]
@@ -116,7 +126,7 @@ public class StaffAccountGatewayTests
     public async Task The_administrator_seed_creates_the_account_once_from_configuration()
     {
         using var scope = Services().CreateScope();
-        var employeeId = NewEmployeeId();
+        var employeeId = await NewEmployeeId();
         var email = NewEmail();
         var configured = new StaffAdministratorSeeder(Gateway(scope), Config(email, Password));
         var unconfigured = new StaffAdministratorSeeder(Gateway(scope), Config(null, null));
@@ -128,7 +138,7 @@ public class StaffAccountGatewayTests
     }
 
     [Fact]
-    public void Identity_tables_are_snake_case_with_a_unique_employee_id()
+    public void Identity_tables_are_snake_case_with_a_unique_employee_id_referencing_employee()
     {
         using var ctx = _db.NewContext();
         var script = ctx.Database.GenerateCreateScript();
@@ -137,13 +147,15 @@ public class StaffAccountGatewayTests
         Assert.Contains("CREATE TABLE staff_user_claims", script);
         Assert.Contains("CREATE UNIQUE INDEX ix_staff_users_employee_id ON staff_users (employee_id);", script);
         Assert.Contains("CREATE UNIQUE INDEX ix_staff_users_normalized_email", script);
-        Assert.DoesNotContain("role", script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CONSTRAINT fk_staff_users_employee_employee_id FOREIGN KEY (employee_id) REFERENCES employee (id) ON DELETE RESTRICT", script);
+        // Identity stores no roles: the role comes from Employee.Role.
+        Assert.DoesNotMatch(@"CREATE TABLE \w*role", script);
     }
 
     private async Task<(IStaffAccountGateway Gateway, int EmployeeId, string Email)> NewAccount()
     {
         var gateway = Gateway(Services().CreateScope());
-        var employeeId = NewEmployeeId();
+        var employeeId = await NewEmployeeId();
         var email = NewEmail();
         await gateway.CreateAccount(employeeId, email, Password);
         return (gateway, employeeId, email);
@@ -166,7 +178,8 @@ public class StaffAccountGatewayTests
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Admin:Email"] = email, ["Admin:Password"] = password })
             .Build();
 
-    private static int NewEmployeeId() => Random.Shared.Next(1, int.MaxValue - 1);
+    /// <summary>A real employee: staff_users.employee_id has a foreign key to employee.</summary>
+    private Task<int> NewEmployeeId() => TestEmployees.Create(_db);
 
     private static string NewEmail() => $"staff-{Guid.NewGuid():N}@labflow.test";
 }
