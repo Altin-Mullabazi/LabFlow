@@ -1,6 +1,7 @@
 using LabFlow.Api.Security;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.LabProcessing;
+using LabFlow.Infrastructure.PatientPortal;
 using LabFlow.Infrastructure.Shared;
 using LabFlow.Infrastructure.Shared.Identity;
 
@@ -27,8 +28,8 @@ public static class CompositionRoot
         // Autentifikimi i stafit: Identity (Infrastructure) + JWT, CurrentUser dhe politikat (Api.Security).
         services.AddStaffAccounts(configuration).AddStaffSecurity(configuration);
         services.AddLabProcessingInfrastructure();
+        services.AddPatientPortalInfrastructure();
 
-        // TODO: AddPatientPortal... (M1)
         return services;
     }
 }
