@@ -10,6 +10,7 @@ public static class PatientPortalInfrastructureRegistration
     public static IServiceCollection AddPatientPortalInfrastructure(this IServiceCollection services)
     {
         services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<IAnalysisTypeRepository, AnalysisTypeRepository>();
         return services;
     }
 }
