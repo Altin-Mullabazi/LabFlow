@@ -1,0 +1,25 @@
+using LabFlow.Domain.LabProcessing.Entities;
+
+namespace LabFlow.Application.LabProcessing.Ports;
+
+/// <summary>
+/// Analysis processes, always loaded with their <see cref="Result"/>.
+/// Changes are saved by <c>IUnitOfWork.SaveChanges</c>, not by the repository.
+/// </summary>
+public interface IAnalysisProcessRepository
+{
+    Task<AnalysisProcess?> GetById(int id);
+
+    Task<AnalysisProcess?> GetByResultId(int resultId);
+
+    Task<IReadOnlyList<AnalysisProcess>> ListByResultIds(IReadOnlyCollection<int> resultIds);
+
+    Task<IReadOnlyList<AnalysisProcess>> ListBySample(int sampleId);
+
+    /// <summary>The processes of the sample that are still open (<see cref="AnalysisProcess.IsOpen"/>).</summary>
+    Task<IReadOnlyList<AnalysisProcess>> ListOpenBySample(int sampleId);
+
+    Task<bool> HasOpenForRequestedAnalysis(int requestedAnalysisId);
+
+    Task Add(AnalysisProcess process);
+}

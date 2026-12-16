@@ -1,0 +1,52 @@
+using LabFlow.Application.LabProcessing.Ports;
+using LabFlow.Domain.LabProcessing.Entities;
+using LabFlow.Infrastructure.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace LabFlow.Infrastructure.LabProcessing.Persistence;
+
+internal sealed class AnalysisProcessRepository : IAnalysisProcessRepository
+{
+    private readonly LabFlowDbContext _db;
+
+    public AnalysisProcessRepository(LabFlowDbContext db)
+    {
+        _db = db;
+    }
+
+    private IQueryable<AnalysisProcess> Processes => _db.Set<AnalysisProcess>().Include(p => p.Result);
+
+    public Task<AnalysisProcess?> GetById(int id) =>
+        Processes.SingleOrDefaultAsync(p => p.Id == id);
+
+    public Task<AnalysisProcess?> GetByResultId(int resultId) =>
+        Processes.SingleOrDefaultAsync(p => p.Result != null && p.Result.Id == resultId);
+
+    public async Task<IReadOnlyList<AnalysisProcess>> ListByResultIds(IReadOnlyCollection<int> resultIds)
+    {
+        if (resultIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await Processes
+            .Where(p => p.Result != null && resultIds.Contains(p.Result.Id))
+            .OrderBy(p => p.Id)
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<AnalysisProcess>> ListBySample(int sampleId) =>
+        await Processes.Where(p => p.SampleId == sampleId).OrderBy(p => p.Id).ToListAsync();
+
+    public async Task<IReadOnlyList<AnalysisProcess>> ListOpenBySample(int sampleId) =>
+        await Processes.Where(p => p.SampleId == sampleId && p.IsOpen).OrderBy(p => p.Id).ToListAsync();
+
+    public Task<bool> HasOpenForRequestedAnalysis(int requestedAnalysisId) =>
+        _db.Set<AnalysisProcess>().AnyAsync(p => p.RequestedAnalysisId == requestedAnalysisId && p.IsOpen);
+
+    public Task Add(AnalysisProcess process)
+    {
+        _db.Set<AnalysisProcess>().Add(process);
+        return Task.CompletedTask;
+    }
+}
