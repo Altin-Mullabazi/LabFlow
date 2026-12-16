@@ -9,7 +9,8 @@ namespace LabFlow.Infrastructure.PatientPortal.Persistence;
 /// Maps <see cref="Report"/> to <c>report</c> and its <see cref="ReportResult"/> links to <c>report_results</c>
 /// (DDD 0.5.3). The links are a plain dependent entity reached only through the private field <c>_resultLinks</c>,
 /// not an owned type, so <c>result_id</c> can later get a foreign key to <c>result</c>.
-/// Foreign keys to <c>analysis_request</c> and <c>result</c> are added when those tables exist.
+/// <c>request_id</c> has a foreign key to <c>analysis_request</c> (Restrict), so a request with reports cannot be
+/// deleted. The foreign key from <c>result_id</c> to <c>result</c> is added when that table exists.
 /// </summary>
 public class ReportConfiguration : IEntityTypeConfiguration<Report>
 {
@@ -28,6 +29,11 @@ public class ReportConfiguration : IEntityTypeConfiguration<Report>
         b.HasIndex(r => r.ReportNumber).IsUnique();
         // At most one Issued report per request. Status is stored as text (enum → string convention).
         b.HasIndex(r => r.RequestId).IsUnique().HasFilter($"status = '{nameof(ReportStatus.Issued)}'");
+
+        b.HasOne<AnalysisRequest>()
+            .WithMany()
+            .HasForeignKey(r => r.RequestId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasMany<ReportResult>(ResultLinksField)
             .WithOne()

@@ -16,7 +16,6 @@ namespace LabFlow.Tests.Integration.PatientPortal;
 public class ReportPersistenceTests
 {
     private static readonly DateTime Now = new(2026, 12, 13, 9, 30, 0, DateTimeKind.Utc);
-    private static int _nextRequestId = Random.Shared.Next(1_000_000, 100_000_000);
 
     private readonly PostgreSqlFixture _db;
 
@@ -28,7 +27,7 @@ public class ReportPersistenceTests
     [Fact]
     public async Task A_report_is_saved_and_read_back_with_its_result_ids()
     {
-        var requestId = NewRequestId();
+        var requestId = await NewRequestId();
         var id = await Save(Report.CreateDraft(NewNumber(), requestId, [30, 10, 20]));
 
         await using var ctx = _db.NewContext();
@@ -43,7 +42,7 @@ public class ReportPersistenceTests
     [Fact]
     public async Task Revoke_increments_the_version_and_leaves_the_links_untouched()
     {
-        var report = Report.CreateDraft(NewNumber(), NewRequestId(), [5, 4]);
+        var report = Report.CreateDraft(NewNumber(), await NewRequestId(), [5, 4]);
         report.Issue(Now, "reports/x");
         var id = await Save(report);
 
@@ -67,16 +66,23 @@ public class ReportPersistenceTests
     [Fact]
     public async Task A_second_issued_report_for_the_same_request_gives_ConflictException()
     {
-        var requestId = NewRequestId();
+        var requestId = await NewRequestId();
         await Save(Issued(requestId));
 
         await Assert.ThrowsAsync<ConflictException>(() => Save(Issued(requestId)));
     }
 
     [Fact]
+    public async Task A_report_for_an_unknown_request_gives_ConflictException()
+    {
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            Save(Report.CreateDraft(NewNumber(), int.MaxValue, [1])));
+    }
+
+    [Fact]
     public async Task After_revocation_a_new_report_can_be_issued_for_the_same_request()
     {
-        var requestId = NewRequestId();
+        var requestId = await NewRequestId();
         var firstId = await Save(Issued(requestId));
         await using (var ctx = _db.NewContext())
         {
@@ -111,7 +117,8 @@ public class ReportPersistenceTests
     private static Task<int> CountLinks(TestDbContext ctx, int reportId) =>
         ctx.Set<ReportResult>().CountAsync(l => EF.Property<int>(l, "ReportId") == reportId);
 
-    private static int NewRequestId() => Interlocked.Increment(ref _nextRequestId);
+    // report.request_id has a foreign key to analysis_request, so every report needs a real request.
+    private Task<int> NewRequestId() => TestPatientPortal.CreateRequest(_db);
 
     private static string NewNumber() => "RPT-" + Guid.NewGuid().ToString("N")[..12];
 }

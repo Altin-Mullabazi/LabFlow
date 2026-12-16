@@ -11,6 +11,7 @@ public static class PatientPortalInfrastructureRegistration
     {
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IAnalysisTypeRepository, AnalysisTypeRepository>();
+        services.AddScoped<IAnalysisRequestRepository, AnalysisRequestRepository>();
         return services;
     }
 }
