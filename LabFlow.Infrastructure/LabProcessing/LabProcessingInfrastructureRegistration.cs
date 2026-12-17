@@ -14,6 +14,7 @@ public static class LabProcessingInfrastructureRegistration
         services.AddScoped<IEmployeeRoleReader, EmployeeRoleReader>();
         services.AddScoped<ISampleRepository, SampleRepository>();
         services.AddScoped<IAnalysisProcessRepository, AnalysisProcessRepository>();
+        services.AddScoped<IBarcodeGenerator, BarcodeGenerator>();
         return services;
     }
 }

@@ -21,6 +21,9 @@ public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
     /// <summary>For derived contexts (e.g. tests) that pass their own options type.</summary>
     protected LabFlowDbContext(DbContextOptions options) : base(options) { }
 
+    /// <summary>PostgreSQL sequence that numbers sample barcodes.</summary>
+    public const string SampleBarcodeSequence = "sample_barcode_seq";
+
     /// <summary>Assemblies whose entity configurations are applied. Tests add their own.</summary>
     protected virtual IEnumerable<Assembly> ConfigurationAssemblies => [typeof(LabFlowDbContext).Assembly];
 
@@ -44,6 +47,9 @@ public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
         {
             modelBuilder.ApplyConfigurationsFromAssembly(assembly);
         }
+
+        // Numbers of sample barcodes (Lab Processing BarcodeGenerator); it never restarts.
+        modelBuilder.HasSequence<long>(SampleBarcodeSequence);
 
         ConfigureAggregateRoots(modelBuilder);
     }

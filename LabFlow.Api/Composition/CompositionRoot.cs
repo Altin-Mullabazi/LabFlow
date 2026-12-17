@@ -1,4 +1,5 @@
 using LabFlow.Api.Security;
+using LabFlow.Application.LabProcessing;
 using LabFlow.Application.PatientPortal;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.LabProcessing;
@@ -28,6 +29,7 @@ public static class CompositionRoot
         services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
         // Autentifikimi i stafit: Identity (Infrastructure) + JWT, CurrentUser dhe politikat (Api.Security).
         services.AddStaffAccounts(configuration).AddStaffSecurity(configuration);
+        services.AddLabProcessingApplication();
         services.AddLabProcessingInfrastructure();
         services.AddPatientPortalApplication();
         services.AddPatientPortalInfrastructure();
