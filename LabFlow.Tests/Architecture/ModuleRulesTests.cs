@@ -5,7 +5,7 @@ namespace LabFlow.Tests.Architecture;
 
 /// <summary>
 /// Rregullat e moduleve M1–M8 (DDD 3.4). M1 = PatientPortal, M2 = LabProcessing.
-/// Rregullat M7 dhe M9–M12 kërkojnë tipe konkrete (queries, handlers, ngjarje) dhe shtohen kur ato krijohen.
+/// Rregullat M9–M12 kërkojnë tipe konkrete (handlers, ngjarje) dhe shtohen kur ato krijohen.
 /// </summary>
 public class ModuleRulesTests
 {
@@ -68,6 +68,25 @@ public class ModuleRulesTests
         var b = NoDependency(ApiAssembly, "LabFlow.Api.Controllers.LabProcessing", AppPP);
         Assert.True(a.IsSuccessful, Describe(a));
         Assert.True(b.IsSuccessful, Describe(b));
+    }
+
+    [Fact]
+    public void M7_Public_query_types_are_interfaces_or_Info_Item_Progress_contracts()
+    {
+        var queryTypes = ApplicationAssembly.GetExportedTypes()
+            .Where(t => t.Namespace?.EndsWith(".Queries", StringComparison.Ordinal) == true)
+            .ToList();
+
+        var failing = queryTypes
+            .Where(t => !t.IsInterface
+                        && !t.Name.EndsWith("Info", StringComparison.Ordinal)
+                        && !t.Name.EndsWith("Item", StringComparison.Ordinal)
+                        && !t.Name.EndsWith("Progress", StringComparison.Ordinal))
+            .Select(t => t.FullName)
+            .ToList();
+
+        Assert.NotEmpty(queryTypes); // the rule is not vacuous: M1 already offers queries
+        Assert.True(failing.Count == 0, "Shkelje nga: " + string.Join(", ", failing));
     }
 
     [Fact]

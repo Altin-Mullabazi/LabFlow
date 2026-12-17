@@ -14,6 +14,12 @@ public interface IAnalysisRequestRepository
     Task<AnalysisRequest?> GetByRequestedAnalysisId(int requestedAnalysisId);
 
     /// <summary>
+    /// The requests that contain any of the requested analyses with the given ids, each once, ordered by id;
+    /// ids that do not exist are left out. One query, whatever the number of ids.
+    /// </summary>
+    Task<IReadOnlyList<AnalysisRequest>> GetByRequestedAnalysisIds(IReadOnlyCollection<int> requestedAnalysisIds);
+
+    /// <summary>
     /// The patient's requests that are not Completed or Cancelled and were made at or after
     /// <paramref name="requestedSince"/>, newest first.
     /// </summary>

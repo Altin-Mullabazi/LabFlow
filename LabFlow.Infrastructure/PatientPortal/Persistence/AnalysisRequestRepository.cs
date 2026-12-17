@@ -21,6 +21,20 @@ internal sealed class AnalysisRequestRepository : IAnalysisRequestRepository
     public Task<AnalysisRequest?> GetByRequestedAnalysisId(int requestedAnalysisId) =>
         Requests().SingleOrDefaultAsync(r => r.Items.Any(i => i.Id == requestedAnalysisId));
 
+    public async Task<IReadOnlyList<AnalysisRequest>> GetByRequestedAnalysisIds(IReadOnlyCollection<int> requestedAnalysisIds)
+    {
+        var wanted = requestedAnalysisIds.Distinct().ToList();
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        return await Requests()
+            .Where(r => r.Items.Any(i => wanted.Contains(i.Id)))
+            .OrderBy(r => r.Id)
+            .ToListAsync();
+    }
+
     public async Task<IReadOnlyList<AnalysisRequest>> FindOpenForPatient(int patientId, DateTime requestedSince) =>
         await Open(Requests().Where(r => r.PatientId == patientId && r.RequestDate >= requestedSince))
             .OrderByDescending(r => r.RequestDate)
