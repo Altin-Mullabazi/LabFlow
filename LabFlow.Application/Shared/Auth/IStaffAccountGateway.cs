@@ -53,6 +53,12 @@ public interface IStaffAccountGateway
     /// <summary>Creates the login account of an existing employee. Throws <c>ConflictException</c> on a duplicate.</summary>
     Task CreateAccount(int employeeId, string email, string password);
 
+    /// <summary>
+    /// Changes the email of the account and its login name (staff log in with their email).
+    /// Throws <c>ConflictException</c> if another account has that email.
+    /// </summary>
+    Task ChangeEmail(int employeeId, string email);
+
     Task SetActive(int employeeId, bool isActive);
 
     Task SetPermission(int employeeId, string permission, bool granted);

@@ -12,6 +12,7 @@ public static class LabProcessingApplicationRegistration
         services.AddScoped<SampleService>();
         services.AddScoped<AnalysisProcessService>();
         services.AddScoped<ResultService>();
+        services.AddScoped<EmployeeService>();
 
         // Read-only queries offered to the Patient Portal.
         services.AddScoped<IResultQuery, ResultQuery>();

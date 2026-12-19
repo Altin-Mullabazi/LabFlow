@@ -1,4 +1,5 @@
 using LabFlow.Application.Shared.Auth;
+using LabFlow.Application.Shared.Exceptions;
 
 namespace LabFlow.Tests.Application.Shared.Auth;
 
@@ -8,7 +9,7 @@ public sealed class FakeStaffAccountGateway : IStaffAccountGateway
     public sealed class Account
     {
         public required int EmployeeId { get; init; }
-        public required string Email { get; init; }
+        public required string Email { get; set; }
         public required string Password { get; set; }
         public bool IsActive { get; set; } = true;
         public bool LockedOut { get; set; }
@@ -61,6 +62,21 @@ public sealed class FakeStaffAccountGateway : IStaffAccountGateway
     public Task CreateAccount(int employeeId, string email, string password)
     {
         Add(employeeId, email, password);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The (employeeId, email) of every <see cref="ChangeEmail"/> call.</summary>
+    public List<(int EmployeeId, string Email)> EmailChanges { get; } = new();
+
+    public Task ChangeEmail(int employeeId, string email)
+    {
+        if (Accounts.Any(a => a.EmployeeId != employeeId && string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ConflictException($"A login account with email '{email}' already exists.");
+        }
+
+        Get(employeeId).Email = email;
+        EmailChanges.Add((employeeId, email));
         return Task.CompletedTask;
     }
 

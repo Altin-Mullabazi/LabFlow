@@ -129,6 +129,39 @@ public sealed class IdentityStaffAccountGateway : IStaffAccountGateway
         throw new ValidationException("The account is not valid: " + string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
+    public async Task ChangeEmail(int employeeId, string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        var user = await RequireByEmployeeId(employeeId);
+        var owner = await _users.FindByEmailAsync(email);
+        if (owner is not null && owner.Id != user.Id)
+        {
+            throw new ConflictException($"A login account with email '{email}' already exists.");
+        }
+
+        // One update: UpdateAsync validates both and refreshes the normalized user name and email.
+        user.UserName = email;
+        user.Email = email;
+
+        IdentityResult result;
+        try
+        {
+            result = await _users.UpdateAsync(user);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new ConflictException($"A login account with email '{email}' already exists.");
+        }
+
+        if (result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
+        {
+            throw new ConflictException($"A login account with email '{email}' already exists.");
+        }
+
+        await Ensure(result);
+    }
+
     public async Task SetActive(int employeeId, bool isActive)
     {
         var user = await RequireByEmployeeId(employeeId);

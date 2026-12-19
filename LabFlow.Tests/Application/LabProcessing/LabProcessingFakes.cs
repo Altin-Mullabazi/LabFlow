@@ -296,13 +296,18 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
     }
 }
 
-internal sealed class FakeEmployeeRepository : IEmployeeRepository
+/// <summary>Employees in memory. Like EF, an employee added gets its id only when the unit of work saves.</summary>
+internal sealed class FakeEmployeeRepository : IEmployeeRepository, IFakeStore
 {
+    private readonly List<Employee> _pending = [];
+    private int _nextId = 1000;
+
     public List<Employee> Saved { get; } = [];
 
-    public Employee Seed(int id, EmployeeRole role)
+    public Employee Seed(int id, EmployeeRole role, string? email = null, string? personalNumber = null)
     {
-        var employee = Ids.Set(Employee.Create($"{id:D10}", "Test Employee", $"employee{id}@labflow.test", role), id);
+        var employee = Ids.Set(
+            Employee.Create(personalNumber ?? $"{id:D10}", "Test Employee", email ?? $"employee{id}@labflow.test", role), id);
         Saved.Add(employee);
         return employee;
     }
@@ -310,15 +315,29 @@ internal sealed class FakeEmployeeRepository : IEmployeeRepository
     public Task<Employee?> GetById(int id) => Task.FromResult(Saved.SingleOrDefault(e => e.Id == id));
 
     public Task<Employee?> FindByPersonalNumber(string personalNumber) =>
-        Task.FromResult(Saved.SingleOrDefault(e => e.PersonalNumber == personalNumber));
+        Task.FromResult(Saved.SingleOrDefault(e => e.PersonalNumber == personalNumber.Trim()));
+
+    public Task<Employee?> FindByEmail(string email) =>
+        Task.FromResult(Saved.SingleOrDefault(e => e.Email == email.Trim().ToLowerInvariant()));
 
     public Task<IReadOnlyList<Employee>> List() =>
-        Task.FromResult<IReadOnlyList<Employee>>(Saved.OrderBy(e => e.FullName).ToList());
+        Task.FromResult<IReadOnlyList<Employee>>(Saved.OrderBy(e => e.FullName).ThenBy(e => e.Id).ToList());
 
     public Task Add(Employee employee)
     {
-        Saved.Add(employee);
+        _pending.Add(employee);
         return Task.CompletedTask;
+    }
+
+    public void AssignIds()
+    {
+        foreach (var employee in _pending)
+        {
+            Ids.Set(employee, _nextId++);
+            Saved.Add(employee);
+        }
+
+        _pending.Clear();
     }
 }
 
