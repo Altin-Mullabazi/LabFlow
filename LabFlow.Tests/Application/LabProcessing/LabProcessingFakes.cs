@@ -4,6 +4,7 @@ using LabFlow.Application.PatientPortal.Queries;
 using LabFlow.Application.Shared;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Domain.LabProcessing.Entities;
+using LabFlow.Domain.LabProcessing.Enums;
 using LabFlow.Domain.Shared;
 
 namespace LabFlow.Tests.Application.LabProcessing;
@@ -77,11 +78,25 @@ internal sealed class FakeBarcodeGenerator(Journal journal) : IBarcodeGenerator
     }
 }
 
-/// <summary>Samples in memory. Like EF, a sample added gets its id only when the unit of work saves.</summary>
-internal sealed class FakeSampleRepository(Journal journal) : ISampleRepository
+/// <summary>Sets the id of an entity, as the database would.</summary>
+internal static class Ids
 {
-    private static readonly PropertyInfo IdProperty = typeof(AggregateRoot).GetProperty(nameof(AggregateRoot.Id))!;
+    public static T Set<T>(T entity, int id) where T : class
+    {
+        typeof(T).GetProperty("Id", BindingFlags.Public | BindingFlags.Instance)!.SetValue(entity, id);
+        return entity;
+    }
+}
 
+/// <summary>A fake repository whose added entities get their ids when the unit of work saves (like EF).</summary>
+internal interface IFakeStore
+{
+    void AssignIds();
+}
+
+/// <summary>Samples in memory. Like EF, a sample added gets its id only when the unit of work saves.</summary>
+internal sealed class FakeSampleRepository(Journal journal) : ISampleRepository, IFakeStore
+{
     private readonly List<Sample> _pending = [];
     private int _nextId = 100;
 
@@ -90,7 +105,7 @@ internal sealed class FakeSampleRepository(Journal journal) : ISampleRepository
     /// <summary>A sample that already exists (saved), with the given id.</summary>
     public Sample Seed(Sample sample, int id)
     {
-        IdProperty.SetValue(sample, id);
+        Ids.Set(sample, id);
         Saved.Add(sample);
         return sample;
     }
@@ -107,11 +122,11 @@ internal sealed class FakeSampleRepository(Journal journal) : ISampleRepository
         return Task.CompletedTask;
     }
 
-    internal void AssignIds()
+    public void AssignIds()
     {
         foreach (var sample in _pending)
         {
-            IdProperty.SetValue(sample, _nextId++);
+            Ids.Set(sample, _nextId++);
             Saved.Add(sample);
         }
 
@@ -119,7 +134,7 @@ internal sealed class FakeSampleRepository(Journal journal) : ISampleRepository
     }
 }
 
-internal sealed class FakeUnitOfWork(Journal journal, FakeSampleRepository samples) : IUnitOfWork
+internal sealed class FakeUnitOfWork(Journal journal, params IFakeStore[] stores) : IUnitOfWork
 {
     /// <summary>When set, <see cref="SaveChanges"/> throws it instead of saving.</summary>
     public Exception? FailWith { get; set; }
@@ -134,7 +149,10 @@ internal sealed class FakeUnitOfWork(Journal journal, FakeSampleRepository sampl
             throw FailWith;
         }
 
-        samples.AssignIds();
+        foreach (var store in stores)
+        {
+            store.AssignIds();
+        }
         Saves++;
         journal.Write("SaveChanges");
         return Task.CompletedTask;
@@ -177,4 +195,108 @@ internal sealed class FakeEventPublisher(Journal journal) : IEventPublisher
         journal.Write("Publish " + e.GetType().Name);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Analysis processes in memory, with their results. Ids are given when the unit of work saves.</summary>
+internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysisProcessRepository, IFakeStore
+{
+    private readonly List<AnalysisProcess> _pending = [];
+    private int _nextId = 500;
+
+    public List<AnalysisProcess> Saved { get; } = [];
+
+    /// <summary>A process that already exists, with the given id (and result id, if it has a result).</summary>
+    public AnalysisProcess Seed(AnalysisProcess process, int id, int? resultId = null)
+    {
+        Ids.Set(process, id);
+        if (process.Result is not null)
+        {
+            Ids.Set(process.Result, resultId ?? id * 10);
+        }
+
+        Saved.Add(process);
+        return process;
+    }
+
+    public Task<AnalysisProcess?> GetById(int id) => Task.FromResult(Saved.SingleOrDefault(p => p.Id == id));
+
+    public Task<AnalysisProcess?> GetByResultId(int resultId) =>
+        Task.FromResult(Saved.SingleOrDefault(p => p.Result?.Id == resultId));
+
+    public Task<IReadOnlyList<AnalysisProcess>> ListByResultIds(IReadOnlyCollection<int> resultIds) =>
+        Task.FromResult<IReadOnlyList<AnalysisProcess>>(
+            Saved.Where(p => p.Result is not null && resultIds.Contains(p.Result.Id)).OrderBy(p => p.Id).ToList());
+
+    public Task<IReadOnlyList<AnalysisProcess>> ListBySample(int sampleId) =>
+        Task.FromResult<IReadOnlyList<AnalysisProcess>>(Saved.Where(p => p.SampleId == sampleId).OrderBy(p => p.Id).ToList());
+
+    public Task<IReadOnlyList<AnalysisProcess>> ListOpenBySample(int sampleId) =>
+        Task.FromResult<IReadOnlyList<AnalysisProcess>>(
+            Saved.Where(p => p.SampleId == sampleId && p.IsOpen).OrderBy(p => p.Id).ToList());
+
+    public Task<bool> HasOpenForRequestedAnalysis(int requestedAnalysisId)
+    {
+        journal.Write("HasOpenForRequestedAnalysis");
+        return Task.FromResult(Saved.Any(p => p.RequestedAnalysisId == requestedAnalysisId && p.IsOpen));
+    }
+
+    public Task Add(AnalysisProcess process)
+    {
+        journal.Write("Add");
+        _pending.Add(process);
+        return Task.CompletedTask;
+    }
+
+    public void AssignIds()
+    {
+        foreach (var process in _pending)
+        {
+            Ids.Set(process, _nextId++);
+            Saved.Add(process);
+        }
+
+        _pending.Clear();
+    }
+}
+
+internal sealed class FakeEmployeeRepository : IEmployeeRepository
+{
+    public List<Employee> Saved { get; } = [];
+
+    public Employee Seed(int id, EmployeeRole role)
+    {
+        var employee = Ids.Set(Employee.Create($"{id:D10}", "Test Employee", $"employee{id}@labflow.test", role), id);
+        Saved.Add(employee);
+        return employee;
+    }
+
+    public Task<Employee?> GetById(int id) => Task.FromResult(Saved.SingleOrDefault(e => e.Id == id));
+
+    public Task<Employee?> FindByPersonalNumber(string personalNumber) =>
+        Task.FromResult(Saved.SingleOrDefault(e => e.PersonalNumber == personalNumber));
+
+    public Task<IReadOnlyList<Employee>> List() =>
+        Task.FromResult<IReadOnlyList<Employee>>(Saved.OrderBy(e => e.FullName).ToList());
+
+    public Task Add(Employee employee)
+    {
+        Saved.Add(employee);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeRequestedAnalysisQuery : IRequestedAnalysisQuery
+{
+    public Dictionary<int, RequestedAnalysisInfo> Items { get; } = [];
+
+    public void Add(int id, int patientId, string requiredSampleType,
+        RequestedAnalysisStatusInfo status = RequestedAnalysisStatusInfo.SampleReceived) =>
+        Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, AnalysisPriorityInfo.Routine, status);
+
+    public Task<RequestedAnalysisInfo?> GetRequestedAnalysis(int requestedAnalysisId) =>
+        Task.FromResult(Items.GetValueOrDefault(requestedAnalysisId));
+
+    public Task<IReadOnlyList<RequestedAnalysisInfo>> GetRequestedAnalyses(IReadOnlyCollection<int> ids) =>
+        Task.FromResult<IReadOnlyList<RequestedAnalysisInfo>>(
+            Items.Values.Where(i => ids.Contains(i.RequestedAnalysisId)).OrderBy(i => i.RequestedAnalysisId).ToList());
 }

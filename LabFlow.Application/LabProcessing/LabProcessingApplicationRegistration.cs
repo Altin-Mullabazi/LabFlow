@@ -9,6 +9,7 @@ public static class LabProcessingApplicationRegistration
     public static IServiceCollection AddLabProcessingApplication(this IServiceCollection services)
     {
         services.AddScoped<SampleService>();
+        services.AddScoped<AnalysisProcessService>();
         return services;
     }
 }
