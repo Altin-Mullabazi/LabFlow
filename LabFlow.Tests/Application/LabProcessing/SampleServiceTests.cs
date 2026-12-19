@@ -1,4 +1,5 @@
 using LabFlow.Application.LabProcessing.Services;
+using LabFlow.Application.PatientPortal.Queries;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Application.Shared.Exceptions;
 using LabFlow.Domain.LabProcessing.Entities;
@@ -22,6 +23,8 @@ public class SampleServiceTests
     private readonly Journal _journal = new();
     private readonly FakePatientQuery _patients = new();
     private readonly FakeSampleRepository _samples;
+    private readonly FakeAnalysisProcessRepository _processes;
+    private readonly FakeRequestedAnalysisQuery _requestedAnalyses = new();
     private readonly FakeBarcodeGenerator _barcodes;
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeAuditLog _audit;
@@ -32,13 +35,14 @@ public class SampleServiceTests
         _patients.Existing.Add(PatientId);
         _samples = new FakeSampleRepository(_journal);
         _barcodes = new FakeBarcodeGenerator(_journal);
-        _unitOfWork = new FakeUnitOfWork(_journal, _samples);
+        _processes = new FakeAnalysisProcessRepository(_journal);
+        _unitOfWork = new FakeUnitOfWork(_journal, _samples, _processes);
         _audit = new FakeAuditLog(_journal);
         _events = new FakeEventPublisher(_journal);
     }
 
     private SampleService Service(ICurrentUser user) =>
-        new(_samples, _barcodes, _patients, _events, _unitOfWork, new FixedClock(Now), user, _audit);
+        new(_samples, _processes, _barcodes, _patients, _requestedAnalyses, _events, _unitOfWork, new FixedClock(Now), user, _audit);
 
     private SampleService AsStaff(string role = Roles.LabEmployee) =>
         Service(FakeCurrentUser.Staff(CallerEmployeeId, role));
@@ -297,5 +301,238 @@ public class SampleServiceTests
     public async Task FindByBarcode_without_a_barcode_is_a_ValidationException(string barcode)
     {
         await Assert.ThrowsAsync<ValidationException>(() => AsStaff().FindByBarcode(barcode));
+    }
+
+    // CompleteSample
+
+    private Sample SeedSampleIn(SampleStatus status)
+    {
+        var sample = SeedSample();
+        if (status == SampleStatus.Cancelled)
+        {
+            sample.Cancel();
+        }
+        else
+        {
+            if (status >= SampleStatus.Received) sample.Receive(Now);
+            if (status >= SampleStatus.Processing) sample.MarkProcessing();
+            if (status >= SampleStatus.Completed) sample.Complete(hasOpenProcesses: false);
+        }
+
+        sample.ClearEvents();
+        return sample;
+    }
+
+    /// <summary>A process of the existing sample for the requested analysis, known to the Patient Portal with that status.</summary>
+    private AnalysisProcess SeedProcess(ProcessStage stage, int processId, int requestedAnalysisId,
+        RequestedAnalysisStatusInfo? analysisStatus = RequestedAnalysisStatusInfo.InProgress)
+    {
+        if (analysisStatus is { } status)
+        {
+            _requestedAnalyses.Add(requestedAnalysisId, PatientId, "Blood", status);
+        }
+
+        return _processes.Seed(TestProcesses.At(stage, requestedAnalysisId, ExistingSampleId), processId, processId * 10);
+    }
+
+    [Fact]
+    public async Task CompleteSample_completes_a_processing_sample_whose_processes_are_closed_and_audits()
+    {
+        var sample = SeedSampleIn(SampleStatus.Processing);
+        SeedProcess(ProcessStage.ResultValidated, 70, 11);
+        SeedProcess(ProcessStage.ResultRejected, 71, 12);
+        SeedProcess(ProcessStage.Cancelled, 72, 13);
+
+        await AsStaff().CompleteSample(ExistingSampleId);
+
+        Assert.Equal(SampleStatus.Completed, sample.Status);
+        Assert.Equal([$"Audit SampleCompleted {ExistingSampleId}", "SaveChanges"], _journal.Entries);
+        Assert.Empty(_requestedAnalyses.BatchCalls); // no open process: nothing to ask the Patient Portal
+        Assert.Empty(_events.Published);
+    }
+
+    [Theory]
+    [InlineData(ProcessStage.Assigned)]
+    [InlineData(ProcessStage.Processing)]
+    [InlineData(ProcessStage.ResultEntered)]
+    public async Task CompleteSample_is_blocked_by_an_open_process_and_saves_nothing(ProcessStage stage)
+    {
+        var sample = SeedSampleIn(SampleStatus.Processing);
+        SeedProcess(ProcessStage.ResultValidated, 70, 11);
+        SeedProcess(stage, 71, 12);
+        SeedProcess(stage, 72, 13);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => AsStaff().CompleteSample(ExistingSampleId));
+
+        Assert.Contains("71, 72", ex.Message);
+        Assert.DoesNotContain("70", ex.Message);
+        Assert.Equal(SampleStatus.Processing, sample.Status);
+        AssertNoSideEffects();
+    }
+
+    [Theory]
+    [InlineData(ProcessStage.Assigned)]
+    [InlineData(ProcessStage.Processing)]
+    public async Task CompleteSample_cancels_a_running_process_of_an_analysis_cancelled_in_the_Patient_Portal(ProcessStage stage)
+    {
+        var sample = SeedSampleIn(SampleStatus.Processing);
+        var process = SeedProcess(stage, 70, 11, RequestedAnalysisStatusInfo.Cancelled);
+
+        await AsStaff().CompleteSample(ExistingSampleId);
+
+        Assert.Equal(ProcessStatus.Cancelled, process.Status);
+        Assert.False(process.IsOpen);
+        Assert.Equal(SampleStatus.Completed, sample.Status);
+        Assert.Equal(1, _unitOfWork.Saves);
+    }
+
+    [Fact]
+    public async Task An_entered_result_of_a_cancelled_analysis_does_not_block_and_is_not_cancelled()
+    {
+        var sample = SeedSampleIn(SampleStatus.Processing);
+        var process = SeedProcess(ProcessStage.ResultEntered, 70, 11, RequestedAnalysisStatusInfo.Cancelled);
+
+        await AsStaff().CompleteSample(ExistingSampleId);
+
+        Assert.Equal(ProcessStatus.Completed, process.Status);
+        Assert.Equal(ResultStatus.Entered, process.Result!.Status);
+        Assert.True(process.IsOpen);
+        Assert.Equal(SampleStatus.Completed, sample.Status);
+    }
+
+    [Fact]
+    public async Task An_analysis_unknown_to_the_Patient_Portal_blocks()
+    {
+        SeedSampleIn(SampleStatus.Processing);
+        SeedProcess(ProcessStage.Assigned, 70, 11, analysisStatus: null);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => AsStaff().CompleteSample(ExistingSampleId));
+
+        Assert.Contains("70", ex.Message);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public async Task When_blocked_the_clean_up_is_not_saved()
+    {
+        SeedSampleIn(SampleStatus.Processing);
+        SeedProcess(ProcessStage.Assigned, 70, 11, RequestedAnalysisStatusInfo.Cancelled);
+        SeedProcess(ProcessStage.Processing, 71, 12);
+
+        await Assert.ThrowsAsync<DomainException>(() => AsStaff().CompleteSample(ExistingSampleId));
+
+        Assert.Equal(0, _unitOfWork.Saves);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task CompleteSample_asks_the_Patient_Portal_once_for_all_open_processes()
+    {
+        SeedSampleIn(SampleStatus.Processing);
+        SeedProcess(ProcessStage.Assigned, 70, 11, RequestedAnalysisStatusInfo.Cancelled);
+        SeedProcess(ProcessStage.ResultEntered, 71, 12, RequestedAnalysisStatusInfo.Cancelled);
+        SeedProcess(ProcessStage.Processing, 72, 13, RequestedAnalysisStatusInfo.Cancelled);
+        SeedProcess(ProcessStage.ResultValidated, 73, 14);
+
+        await AsStaff().CompleteSample(ExistingSampleId);
+
+        var call = Assert.Single(_requestedAnalyses.BatchCalls);
+        Assert.Equal([11, 12, 13], call.Order());
+    }
+
+    [Theory]
+    [InlineData(SampleStatus.Collected)]
+    [InlineData(SampleStatus.Received)]
+    [InlineData(SampleStatus.Completed)]
+    [InlineData(SampleStatus.Cancelled)]
+    public async Task CompleteSample_of_a_sample_not_processing_is_a_DomainException(SampleStatus status)
+    {
+        var sample = SeedSampleIn(status);
+
+        await Assert.ThrowsAsync<DomainException>(() => AsStaff().CompleteSample(ExistingSampleId));
+
+        Assert.Equal(status, sample.Status);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public async Task CompleteSample_of_a_missing_sample_is_NotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => AsStaff().CompleteSample(999));
+
+        AssertNoSideEffects();
+    }
+
+    public static TheoryData<string> NotLabEmployees => new(Roles.Technician, Roles.Administrator, "Patient", "Anonymous");
+
+    [Theory]
+    [MemberData(nameof(NotLabEmployees))]
+    public async Task CompleteSample_is_forbidden_for_anyone_but_a_lab_employee(string who)
+    {
+        var sample = SeedSampleIn(SampleStatus.Processing);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).CompleteSample(ExistingSampleId));
+
+        Assert.Equal(SampleStatus.Processing, sample.Status);
+        AssertNoSideEffects();
+    }
+
+    // CancelSample
+
+    [Theory]
+    [InlineData(SampleStatus.Collected)]
+    [InlineData(SampleStatus.Received)]
+    [InlineData(SampleStatus.Processing)]
+    public async Task CancelSample_cancels_the_sample_and_its_running_processes_in_one_save(SampleStatus status)
+    {
+        var sample = SeedSampleIn(status);
+        var assigned = SeedProcess(ProcessStage.Assigned, 70, 11);
+        var processing = SeedProcess(ProcessStage.Processing, 71, 12);
+        var entered = SeedProcess(ProcessStage.ResultEntered, 72, 13);
+        var validated = SeedProcess(ProcessStage.ResultValidated, 73, 14);
+
+        await AsStaff().CancelSample(ExistingSampleId);
+
+        Assert.Equal(SampleStatus.Cancelled, sample.Status);
+        Assert.Equal(ProcessStatus.Cancelled, assigned.Status);
+        Assert.Equal(ProcessStatus.Cancelled, processing.Status);
+        Assert.Equal((ProcessStatus.Completed, ResultStatus.Entered, true), (entered.Status, entered.Result!.Status, entered.IsOpen));
+        Assert.Equal(ResultStatus.Validated, validated.Result!.Status);
+        Assert.Equal([$"Audit SampleCancelled {ExistingSampleId}", "SaveChanges"], _journal.Entries);
+    }
+
+    [Theory]
+    [InlineData(SampleStatus.Completed)]
+    [InlineData(SampleStatus.Cancelled)]
+    public async Task CancelSample_of_a_completed_or_cancelled_sample_is_a_DomainException(SampleStatus status)
+    {
+        var sample = SeedSampleIn(status);
+
+        await Assert.ThrowsAsync<DomainException>(() => AsStaff().CancelSample(ExistingSampleId));
+
+        Assert.Equal(status, sample.Status);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public async Task CancelSample_of_a_missing_sample_is_NotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => AsStaff().CancelSample(999));
+
+        AssertNoSideEffects();
+    }
+
+    [Theory]
+    [MemberData(nameof(NotLabEmployees))]
+    public async Task CancelSample_is_forbidden_for_anyone_but_a_lab_employee(string who)
+    {
+        var sample = SeedSampleIn(SampleStatus.Received);
+        var process = SeedProcess(ProcessStage.Assigned, 70, 11);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).CancelSample(ExistingSampleId));
+
+        Assert.Equal(SampleStatus.Received, sample.Status);
+        Assert.Equal(ProcessStatus.Assigned, process.Status);
+        AssertNoSideEffects();
     }
 }
