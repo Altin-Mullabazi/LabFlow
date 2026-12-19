@@ -1,4 +1,5 @@
 using LabFlow.Application.LabProcessing;
+using LabFlow.Application.LabProcessing.Services;
 using LabFlow.Application.PatientPortal;
 using LabFlow.Application.Shared;
 using LabFlow.Application.Shared.Auth;
@@ -79,6 +80,22 @@ internal sealed class LabProcessingScenario(PostgreSqlFixture db, DateTime now)
         return employeeId;
     }
 
+    /// <summary>Assign → Start → RecordResult with the real services, on real Patient Portal data.</summary>
+    public async Task<RecordedResult> RecordResult()
+    {
+        var (sampleId, requestedAnalysisId) = await ReceivedSampleWithRequestedAnalysis();
+        var technician = await ActiveEmployee();
+        var managerId = await TestEmployees.Create(db, EmployeeRole.LabEmployee);
+
+        var processId = await Service<AnalysisProcessService>(managerId, Roles.LabEmployee)
+            .AssignAnalysis(sampleId, requestedAnalysisId, technician);
+        await Service<AnalysisProcessService>(technician, Roles.Technician).StartProcess(processId);
+        var resultId = await Service<ResultService>(technician, Roles.Technician)
+            .RecordResult(processId, "5.4", "mmol/L", "3.9-5.6", "Normal");
+
+        return new RecordedResult(sampleId, requestedAnalysisId, technician, managerId, processId, resultId);
+    }
+
     public static async Task<Exception?> Capture(Func<Task> action)
     {
         try
@@ -92,3 +109,6 @@ internal sealed class LabProcessingScenario(PostgreSqlFixture db, DateTime now)
         }
     }
 }
+
+internal sealed record RecordedResult(
+    int SampleId, int RequestedAnalysisId, int Technician, int ManagerId, int ProcessId, int ResultId);

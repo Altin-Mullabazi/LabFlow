@@ -58,6 +58,27 @@ internal sealed class AnalysisProcessRepository : IAnalysisProcessRepository
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyDictionary<int, AnalysisProcess>> GetNewestActiveByRequestedAnalysisIds(
+        IReadOnlyCollection<int> requestedAnalysisIds)
+    {
+        ArgumentNullException.ThrowIfNull(requestedAnalysisIds);
+        if (requestedAnalysisIds.Count == 0)
+        {
+            return new Dictionary<int, AnalysisProcess>();
+        }
+
+        var ids = requestedAnalysisIds.Distinct().ToList();
+
+        // One SQL statement: the newest non-cancelled process id per requested analysis is a subquery.
+        var newestIds = _db.Set<AnalysisProcess>()
+            .Where(p => ids.Contains(p.RequestedAnalysisId) && p.Status != ProcessStatus.Cancelled)
+            .GroupBy(p => p.RequestedAnalysisId)
+            .Select(g => g.Max(p => p.Id));
+
+        var newest = await Processes.Where(p => newestIds.Contains(p.Id)).ToListAsync();
+        return newest.ToDictionary(p => p.RequestedAnalysisId);
+    }
+
     public Task Add(AnalysisProcess process)
     {
         _db.Set<AnalysisProcess>().Add(process);

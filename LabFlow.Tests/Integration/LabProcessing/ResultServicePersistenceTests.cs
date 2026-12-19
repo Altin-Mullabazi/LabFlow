@@ -175,20 +175,10 @@ public class ResultServicePersistenceTests
         Assert.DoesNotContain(aEntered[0], forA.Select(p => p.Id));
     }
 
-    /// <summary>Assign → Start → RecordResult with the real services, on real Patient Portal data.</summary>
     private async Task<(int SampleId, int RequestedAnalysisId, int Technician, int ManagerId, int ProcessId, int ResultId)> RecordedResult()
     {
-        var (sampleId, requestedAnalysisId) = await _scenario.ReceivedSampleWithRequestedAnalysis();
-        var technician = await _scenario.ActiveEmployee();
-        var managerId = await TestEmployees.Create(_db, EmployeeRole.LabEmployee);
-
-        var processId = await _scenario.Service<AnalysisProcessService>(managerId, Roles.LabEmployee)
-            .AssignAnalysis(sampleId, requestedAnalysisId, technician);
-        await _scenario.Service<AnalysisProcessService>(technician, Roles.Technician).StartProcess(processId);
-        var resultId = await _scenario.Service<ResultService>(technician, Roles.Technician)
-            .RecordResult(processId, "5.4", "mmol/L", "3.9-5.6", "Normal");
-
-        return (sampleId, requestedAnalysisId, technician, managerId, processId, resultId);
+        var r = await _scenario.RecordResult();
+        return (r.SampleId, r.RequestedAnalysisId, r.Technician, r.ManagerId, r.ProcessId, r.ResultId);
     }
 
     private async Task<int> SaveProcess(int sampleId, int technician, bool recordResult, int? validateBy = null)

@@ -224,9 +224,12 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
     public Task<AnalysisProcess?> GetByResultId(int resultId) =>
         Task.FromResult(Saved.SingleOrDefault(p => p.Result?.Id == resultId));
 
-    public Task<IReadOnlyList<AnalysisProcess>> ListByResultIds(IReadOnlyCollection<int> resultIds) =>
-        Task.FromResult<IReadOnlyList<AnalysisProcess>>(
+    public Task<IReadOnlyList<AnalysisProcess>> ListByResultIds(IReadOnlyCollection<int> resultIds)
+    {
+        ResultIdCalls.Add(resultIds.ToList());
+        return Task.FromResult<IReadOnlyList<AnalysisProcess>>(
             Saved.Where(p => p.Result is not null && resultIds.Contains(p.Result.Id)).OrderBy(p => p.Id).ToList());
+    }
 
     public Task<IReadOnlyList<AnalysisProcess>> ListBySample(int sampleId) =>
         Task.FromResult<IReadOnlyList<AnalysisProcess>>(Saved.Where(p => p.SampleId == sampleId).OrderBy(p => p.Id).ToList());
@@ -239,6 +242,22 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
     {
         journal.Write("HasOpenForRequestedAnalysis");
         return Task.FromResult(Saved.Any(p => p.RequestedAnalysisId == requestedAnalysisId && p.IsOpen));
+    }
+
+    /// <summary>The id lists passed to <see cref="GetNewestActiveByRequestedAnalysisIds"/>, one per call.</summary>
+    public List<IReadOnlyCollection<int>> NewestActiveCalls { get; } = [];
+
+    /// <summary>The id lists passed to <see cref="ListByResultIds"/>, one per call.</summary>
+    public List<IReadOnlyCollection<int>> ResultIdCalls { get; } = [];
+
+    public Task<IReadOnlyDictionary<int, AnalysisProcess>> GetNewestActiveByRequestedAnalysisIds(
+        IReadOnlyCollection<int> requestedAnalysisIds)
+    {
+        NewestActiveCalls.Add(requestedAnalysisIds.ToList());
+        return Task.FromResult<IReadOnlyDictionary<int, AnalysisProcess>>(Saved
+            .Where(p => requestedAnalysisIds.Contains(p.RequestedAnalysisId) && p.Status != ProcessStatus.Cancelled)
+            .GroupBy(p => p.RequestedAnalysisId)
+            .ToDictionary(g => g.Key, g => g.MaxBy(p => p.Id)!));
     }
 
     public Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize)
@@ -322,5 +341,49 @@ internal sealed class FakeRequestedAnalysisQuery : IRequestedAnalysisQuery
         BatchCalls.Add(ids.ToList());
         return Task.FromResult<IReadOnlyList<RequestedAnalysisInfo>>(
             Items.Values.Where(i => ids.Contains(i.RequestedAnalysisId)).OrderBy(i => i.RequestedAnalysisId).ToList());
+    }
+}
+
+/// <summary>The states a process can be seeded in; Validated and Rejected are Completed with a reviewed result.</summary>
+public enum ProcessStage
+{
+    Assigned,
+    Processing,
+    ResultEntered,
+    ResultValidated,
+    ResultRejected,
+    Cancelled
+}
+
+internal static class TestProcesses
+{
+    public const int Technician = 20;
+    public const int Validator = 21;
+
+    public static readonly DateTime StartedAt = new(2026, 12, 19, 8, 0, 0, DateTimeKind.Utc);
+    public static readonly DateTime RecordedAt = StartedAt.AddHours(1);
+    public static readonly DateTime ReviewedAt = StartedAt.AddHours(2);
+
+    /// <summary>A process of the requested analysis in the given stage, built through the domain only.</summary>
+    public static AnalysisProcess At(ProcessStage stage, int requestedAnalysisId, int sampleId = 5)
+    {
+        var p = AnalysisProcess.Assign(sampleId, requestedAnalysisId, Technician);
+        if (stage == ProcessStage.Cancelled)
+        {
+            p.Cancel();
+        }
+        else if (stage != ProcessStage.Assigned)
+        {
+            p.Start(Technician, StartedAt);
+            if (stage != ProcessStage.Processing)
+            {
+                p.RecordResult(Technician, "5.4", "mmol/L", "3.9-5.6", "Normal", RecordedAt);
+                if (stage == ProcessStage.ResultValidated) p.ValidateResult(Validator, ReviewedAt);
+                if (stage == ProcessStage.ResultRejected) p.RejectResult(Validator, ReviewedAt);
+            }
+        }
+
+        p.ClearEvents();
+        return p;
     }
 }

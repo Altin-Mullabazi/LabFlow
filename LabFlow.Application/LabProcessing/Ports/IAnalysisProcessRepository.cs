@@ -27,5 +27,12 @@ public interface IAnalysisProcessRepository
     /// </summary>
     Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize);
 
+    /// <summary>
+    /// For each requested analysis, its newest process that is not cancelled (highest id), with its result.
+    /// Ids without such a process are not in the dictionary. One query for all ids.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, AnalysisProcess>> GetNewestActiveByRequestedAnalysisIds(
+        IReadOnlyCollection<int> requestedAnalysisIds);
+
     Task Add(AnalysisProcess process);
 }
