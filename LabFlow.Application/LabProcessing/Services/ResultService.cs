@@ -51,7 +51,7 @@ public sealed class ResultService
 
     /// <summary>The assigned technician records the result of a process that is being processed.</summary>
     /// <returns>The id of the new result.</returns>
-    public async Task<int> RecordResult(int processId, string value, string unit, string normalRange, string interpretation)
+    public async Task<int> RecordResult(int processId, string value, string? unit, string? normalRange, string? interpretation)
     {
         var callerEmployeeId = StaffRoleGuard.Require(_currentUser, TechnicianRole);
 

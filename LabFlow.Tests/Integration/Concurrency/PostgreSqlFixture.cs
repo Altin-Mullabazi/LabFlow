@@ -23,6 +23,9 @@ public class PostgreSqlFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
+    /// <summary>For hosts that build their own DbContext (e.g. the API with the real composition root).</summary>
+    public string ConnectionString => _container.GetConnectionString();
+
     public TestDbContext NewContext() =>
         new(new DbContextOptionsBuilder<TestDbContext>()
             .UseNpgsql(_container.GetConnectionString())
