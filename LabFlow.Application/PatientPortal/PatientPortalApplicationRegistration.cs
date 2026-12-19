@@ -1,3 +1,4 @@
+using LabFlow.Application.PatientPortal.Auth;
 using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.PatientPortal.Queries;
 using LabFlow.Application.PatientPortal.Services;
@@ -15,6 +16,9 @@ public static class PatientPortalApplicationRegistration
 
         // Default; the composition root replaces it with the configured window.
         services.AddSingleton(new RequestMatchOptions());
+
+        // Limits of one-time passwords (defaults of DDD 1.7).
+        services.AddSingleton(new OtpOptions());
 
         // Read-only queries offered to Lab Processing.
         services.AddScoped<IPatientQuery, PatientQuery>();
