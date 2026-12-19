@@ -134,8 +134,9 @@ public class PatientPortalQueryTests
         services.AddScoped<LabFlowDbContext>(_ => _db.NewContext());
         services.AddPatientPortalApplication();
         services.AddPatientPortalInfrastructure();
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true })
-            .CreateScope();
+        // Only the queries are resolved here; the services need ports this scope does not register (unit of work,
+        // clock, current user, ...), so the whole graph is validated by CompositionRootTests instead.
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true }).CreateScope();
     }
 
     private static IPatientQuery PatientQuery(IServiceScope scope) =>
