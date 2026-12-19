@@ -11,7 +11,7 @@ using LabFlow.Domain.Shared;
 namespace LabFlow.Application.LabProcessing.Services;
 
 /// <summary>
-/// Assignment, start and cancellation of analysis processes (DDD 2.4, 2.10, 2.11). Every operation checks the
+/// Assignment, start, cancellation and worklists of analysis processes (DDD 2.4, 2.10, 2.11). Every operation checks the
 /// caller's role first. Changes are saved through <see cref="IUnitOfWork"/>; domain events are published only after
 /// the change is saved, never inside the transaction. Requested analyses are read only through
 /// <see cref="IRequestedAnalysisQuery"/> (rule M3).
@@ -21,6 +21,8 @@ public sealed class AnalysisProcessService
     private static readonly string[] ManageRoles = [Roles.LabEmployee, Roles.Administrator];
     private static readonly string[] StartRoles = [Roles.Technician];
     private static readonly string[] ReadRoles = [Roles.LabEmployee, Roles.Technician, Roles.Administrator];
+
+    public const int MaxPageSize = 100;
 
     private readonly IAnalysisProcessRepository _processes;
     private readonly ISampleRepository _samples;
@@ -159,6 +161,59 @@ public sealed class AnalysisProcessService
         await RequireSample(sampleId);
         var processes = await _processes.ListBySample(sampleId);
         return processes.Select(ToSummary).ToList();
+    }
+
+    /// <summary>
+    /// The running work (Assigned or Processing) of an employee: Urgent first, then by process id, paged; page starts
+    /// at 1. A technician sees only their own worklist. Processes whose requested analysis is cancelled in the Patient
+    /// Portal (D17), or that the Patient Portal does not know, are left out. No side effects.
+    /// </summary>
+    public async Task<IReadOnlyList<WorklistItem>> GetWorklist(int employeeId, int page, int pageSize)
+    {
+        var callerEmployeeId = StaffRoleGuard.Require(_currentUser, ReadRoles);
+
+        if (_currentUser.Role == Roles.Technician && employeeId != callerEmployeeId)
+        {
+            throw new ForbiddenException("A technician can see only their own worklist.");
+        }
+
+        if (page <= 0)
+        {
+            throw new ValidationException("The page must be positive.");
+        }
+
+        if (pageSize <= 0 || pageSize > MaxPageSize)
+        {
+            throw new ValidationException($"The page size must be between 1 and {MaxPageSize}.");
+        }
+
+        if (await _employees.GetById(employeeId) is null)
+        {
+            throw new NotFoundException($"Employee {employeeId} does not exist.");
+        }
+
+        var running = await _processes.ListRunningByEmployee(employeeId);
+        if (running.Count == 0)
+        {
+            return [];
+        }
+
+        // One call for the whole list (no N+1).
+        var infos = (await _requestedAnalyses.GetRequestedAnalyses(
+                running.Select(p => p.RequestedAnalysisId).Distinct().ToList()))
+            .ToDictionary(i => i.RequestedAnalysisId);
+
+        return running
+            .Select(p => (Process: p, Info: infos.GetValueOrDefault(p.RequestedAnalysisId)))
+            .Where(x => x.Info is not null && x.Info.Status != RequestedAnalysisStatusInfo.Cancelled)
+            .OrderBy(x => x.Info!.Priority == AnalysisPriorityInfo.Urgent ? 0 : 1)
+            .ThenBy(x => x.Process.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new WorklistItem(
+                x.Process.Id, x.Process.SampleId, x.Process.RequestedAnalysisId, x.Process.Status.ToString(),
+                x.Info!.Priority.ToString()))
+            .ToList();
     }
 
     private async Task EnsureActiveTechnician(int employeeId)

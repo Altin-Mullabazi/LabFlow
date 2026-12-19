@@ -498,4 +498,167 @@ public class AnalysisProcessServiceTests
 
         await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).ListProcessesBySample(SampleId));
     }
+
+    // GetWorklist
+
+    /// <summary>A process of the employee for a new requested analysis with the given priority and status in M1.</summary>
+    private AnalysisProcess SeedWork(int processId, int requestedAnalysisId, ProcessStage stage = ProcessStage.Assigned,
+        AnalysisPriorityInfo priority = AnalysisPriorityInfo.Routine,
+        RequestedAnalysisStatusInfo? analysisStatus = RequestedAnalysisStatusInfo.SampleReceived,
+        int employeeId = TechnicianId)
+    {
+        if (analysisStatus is { } status)
+        {
+            _requestedAnalyses.Add(requestedAnalysisId, PatientId, "Blood", status, priority);
+        }
+
+        AnalysisProcess process;
+        if (employeeId == TechnicianId)
+        {
+            process = TestProcesses.At(stage, requestedAnalysisId, SampleId);
+        }
+        else
+        {
+            process = AnalysisProcess.Assign(SampleId, requestedAnalysisId, employeeId);
+        }
+
+        return _processes.Seed(process, processId);
+    }
+
+    [Fact]
+    public async Task GetWorklist_lists_the_running_work_urgent_first_then_by_process_id()
+    {
+        SeedWork(70, 101);
+        SeedWork(71, 102, ProcessStage.Processing, AnalysisPriorityInfo.Urgent);
+        SeedWork(72, 103);
+        SeedWork(73, 104, priority: AnalysisPriorityInfo.Urgent);
+
+        var list = await AsTechnician().GetWorklist(TechnicianId, 1, 10);
+
+        Assert.Equal(
+            [
+                new(71, SampleId, 102, "Processing", "Urgent"),
+                new(73, SampleId, 104, "Assigned", "Urgent"),
+                new(70, SampleId, 101, "Assigned", "Routine"),
+                new(72, SampleId, 103, "Assigned", "Routine")
+            ],
+            list);
+        Assert.Equal(["ListRunningByEmployee"], _journal.Entries);
+        AssertNothingSaved();
+    }
+
+    [Fact]
+    public async Task GetWorklist_includes_only_assigned_and_processing_processes()
+    {
+        SeedWork(70, 101, ProcessStage.Assigned);
+        SeedWork(71, 102, ProcessStage.Processing);
+        SeedWork(72, 103, ProcessStage.ResultEntered);
+        SeedWork(73, 104, ProcessStage.ResultValidated);
+        SeedWork(74, 105, ProcessStage.ResultRejected);
+        SeedWork(75, 106, ProcessStage.Cancelled);
+        SeedWork(76, 107, employeeId: OtherTechnicianId);
+
+        var list = await AsTechnician().GetWorklist(TechnicianId, 1, 10);
+
+        Assert.Equal([70, 71], list.Select(i => i.ProcessId));
+    }
+
+    [Fact]
+    public async Task GetWorklist_leaves_out_analyses_cancelled_in_or_unknown_to_the_Patient_Portal_with_one_call()
+    {
+        SeedWork(70, 101);
+        SeedWork(71, 102, analysisStatus: RequestedAnalysisStatusInfo.Cancelled);
+        SeedWork(72, 103, analysisStatus: null);
+        SeedWork(73, 104, analysisStatus: RequestedAnalysisStatusInfo.InProgress);
+
+        var list = await AsTechnician().GetWorklist(TechnicianId, 1, 10);
+
+        Assert.Equal([70, 73], list.Select(i => i.ProcessId));
+        var call = Assert.Single(_requestedAnalyses.BatchCalls);
+        Assert.Equal([101, 102, 103, 104], call.Order());
+    }
+
+    [Fact]
+    public async Task GetWorklist_pages_after_sorting()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            SeedWork(70 + i, 101 + i, priority: i == 4 ? AnalysisPriorityInfo.Urgent : AnalysisPriorityInfo.Routine);
+        }
+
+        var service = AsTechnician();
+
+        Assert.Equal([74, 70], (await service.GetWorklist(TechnicianId, 1, 2)).Select(i => i.ProcessId));
+        Assert.Equal([71, 72], (await service.GetWorklist(TechnicianId, 2, 2)).Select(i => i.ProcessId));
+        Assert.Equal([73], (await service.GetWorklist(TechnicianId, 3, 2)).Select(i => i.ProcessId));
+        Assert.Empty(await service.GetWorklist(TechnicianId, 4, 2));
+    }
+
+    [Fact]
+    public async Task GetWorklist_of_an_employee_without_running_work_is_empty_without_asking_the_Patient_Portal()
+    {
+        Assert.Empty(await AsTechnician().GetWorklist(TechnicianId, 1, 10));
+        Assert.Empty(_requestedAnalyses.BatchCalls);
+    }
+
+    [Fact]
+    public async Task A_technician_cannot_see_the_worklist_of_another_employee()
+    {
+        SeedWork(70, 101, employeeId: OtherTechnicianId);
+
+        // Invalid paging too: the own-list check comes first.
+        await Assert.ThrowsAsync<ForbiddenException>(() => AsTechnician().GetWorklist(OtherTechnicianId, 0, 0));
+
+        Assert.Empty(_journal.Entries);
+    }
+
+    [Theory]
+    [InlineData(Roles.LabEmployee)]
+    [InlineData(Roles.Administrator)]
+    public async Task Lab_employees_and_administrators_see_the_worklist_of_any_employee(string role)
+    {
+        SeedWork(70, 101, employeeId: OtherTechnicianId);
+
+        var list = await As(role).GetWorklist(OtherTechnicianId, 1, 10);
+
+        Assert.Equal([70], list.Select(i => i.ProcessId));
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-1, 10)]
+    [InlineData(1, 0)]
+    [InlineData(1, -3)]
+    [InlineData(1, AnalysisProcessService.MaxPageSize + 1)]
+    public async Task GetWorklist_with_invalid_paging_is_a_ValidationException_before_the_employee_is_read(int page, int pageSize)
+    {
+        await Assert.ThrowsAsync<ValidationException>(() => As(Roles.LabEmployee).GetWorklist(999, page, pageSize));
+
+        Assert.Empty(_journal.Entries);
+    }
+
+    [Fact]
+    public async Task GetWorklist_accepts_the_maximum_page_size()
+    {
+        Assert.Empty(await AsTechnician().GetWorklist(TechnicianId, 1, AnalysisProcessService.MaxPageSize));
+    }
+
+    [Fact]
+    public async Task GetWorklist_of_a_missing_employee_is_NotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => As(Roles.Administrator).GetWorklist(999, 1, 10));
+
+        Assert.Empty(_journal.Entries);
+    }
+
+    [Theory]
+    [InlineData("Patient")]
+    [InlineData("Anonymous")]
+    [InlineData("UnknownRole")]
+    public async Task GetWorklist_is_forbidden_for_others(string who)
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).GetWorklist(TechnicianId, 1, 10));
+
+        Assert.Empty(_journal.Entries);
+    }
 }

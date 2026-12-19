@@ -34,5 +34,13 @@ public interface IAnalysisProcessRepository
     Task<IReadOnlyDictionary<int, AnalysisProcess>> GetNewestActiveByRequestedAnalysisIds(
         IReadOnlyCollection<int> requestedAnalysisIds);
 
+    /// <summary>
+    /// The processes of the employee that are Assigned or Processing (they have no result yet), ordered by id.
+    /// Not paged on purpose: the priority (Urgent) comes from the Patient Portal, so the worklist order
+    /// "Urgent first, then by id" and its paging are done by the service over the whole running work of one
+    /// employee, which is small.
+    /// </summary>
+    Task<IReadOnlyList<AnalysisProcess>> ListRunningByEmployee(int employeeId);
+
     Task Add(AnalysisProcess process);
 }

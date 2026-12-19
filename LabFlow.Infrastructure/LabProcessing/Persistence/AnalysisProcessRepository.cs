@@ -79,6 +79,14 @@ internal sealed class AnalysisProcessRepository : IAnalysisProcessRepository
         return newest.ToDictionary(p => p.RequestedAnalysisId);
     }
 
+    public async Task<IReadOnlyList<AnalysisProcess>> ListRunningByEmployee(int employeeId) =>
+        // No Include: a running process has no result.
+        await _db.Set<AnalysisProcess>()
+            .Where(p => p.EmployeeId == employeeId
+                        && (p.Status == ProcessStatus.Assigned || p.Status == ProcessStatus.Processing))
+            .OrderBy(p => p.Id)
+            .ToListAsync();
+
     public Task Add(AnalysisProcess process)
     {
         _db.Set<AnalysisProcess>().Add(process);

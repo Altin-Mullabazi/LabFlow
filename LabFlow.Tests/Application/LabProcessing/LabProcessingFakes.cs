@@ -260,6 +260,15 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
             .ToDictionary(g => g.Key, g => g.MaxBy(p => p.Id)!));
     }
 
+    public Task<IReadOnlyList<AnalysisProcess>> ListRunningByEmployee(int employeeId)
+    {
+        journal.Write("ListRunningByEmployee");
+        return Task.FromResult<IReadOnlyList<AnalysisProcess>>(Saved
+            .Where(p => p.EmployeeId == employeeId && p.Status is ProcessStatus.Assigned or ProcessStatus.Processing)
+            .OrderBy(p => p.Id)
+            .ToList());
+    }
+
     public Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize)
     {
         journal.Write("ListPendingValidation");
@@ -346,8 +355,9 @@ internal sealed class FakeRequestedAnalysisQuery : IRequestedAnalysisQuery
     public Dictionary<int, RequestedAnalysisInfo> Items { get; } = [];
 
     public void Add(int id, int patientId, string requiredSampleType,
-        RequestedAnalysisStatusInfo status = RequestedAnalysisStatusInfo.SampleReceived) =>
-        Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, AnalysisPriorityInfo.Routine, status);
+        RequestedAnalysisStatusInfo status = RequestedAnalysisStatusInfo.SampleReceived,
+        AnalysisPriorityInfo priority = AnalysisPriorityInfo.Routine) =>
+        Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, priority, status);
 
     /// <summary>The id lists passed to <see cref="GetRequestedAnalyses"/>, one per call.</summary>
     public List<IReadOnlyCollection<int>> BatchCalls { get; } = [];
