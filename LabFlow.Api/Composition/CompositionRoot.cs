@@ -1,6 +1,9 @@
 using LabFlow.Api.Security;
 using LabFlow.Application.LabProcessing;
 using LabFlow.Application.PatientPortal;
+using LabFlow.Application.PatientPortal.Handlers;
+using LabFlow.Domain.LabProcessing.Events;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.LabProcessing;
 using LabFlow.Infrastructure.PatientPortal;
@@ -33,6 +36,17 @@ public static class CompositionRoot
         services.AddLabProcessingInfrastructure();
         services.AddPatientPortalApplication();
         services.AddPatientPortalInfrastructure();
+
+        // Patient Portal: the sample-to-request window from configuration replaces the default (one registration).
+        services.Replace(ServiceDescriptor.Singleton(new RequestMatchOptions
+        {
+            WindowDays = configuration.GetValue("Sample:RequestMatchWindowDays", 3)
+        }));
+
+        // Patient Portal observers of Lab Processing events (run by InProcessEventPublisher after the save).
+        services.AddEventHandler<SampleReceived, SampleReceivedHandler>();
+        services.AddEventHandler<AnalysisStarted, AnalysisProgressHandler>();
+        services.AddEventHandler<ResultValidated, AnalysisProgressHandler>();
 
         return services;
     }

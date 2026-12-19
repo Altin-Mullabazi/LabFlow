@@ -4,11 +4,36 @@ using static LabFlow.Tests.Architecture.ArchitectureRules;
 namespace LabFlow.Tests.Architecture;
 
 /// <summary>
-/// Rregullat e moduleve M1–M8 (DDD 3.4). M1 = PatientPortal, M2 = LabProcessing.
-/// Rregullat M9–M12 kërkojnë tipe konkrete (handlers, ngjarje) dhe shtohen kur ato krijohen.
+/// Rregullat e moduleve M1–M9 dhe M11 (DDD 3.4). M1 = PatientPortal, M2 = LabProcessing.
+/// Rregullat M10 dhe M12 shtohen kur krijohen tipet që ato kontrollojnë.
 /// </summary>
 public class ModuleRulesTests
 {
+    [Fact]
+    public void M9_Event_handlers_live_only_in_a_Handlers_namespace()
+    {
+        var handlers = ApplicationAssembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && t.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(LabFlow.Application.Shared.IEventHandler<>)))
+            .ToList();
+        var failing = handlers
+            .Where(t => t.Namespace?.EndsWith(".Handlers", StringComparison.Ordinal) != true)
+            .Select(t => t.FullName)
+            .ToList();
+
+        Assert.NotEmpty(handlers); // the rule is not vacuous: M1 has handlers
+        Assert.True(failing.Count == 0, "Shkelje nga: " + string.Join(", ", failing));
+    }
+
+    [Fact]
+    public void M11_Handlers_do_not_use_the_current_user()
+    {
+        var r = NoDependency(ApplicationAssembly, AppPP + ".Handlers", "LabFlow.Application.Shared.Auth.ICurrentUser");
+        var b = NoDependency(ApplicationAssembly, AppLP + ".Handlers", "LabFlow.Application.Shared.Auth.ICurrentUser");
+        Assert.True(r.IsSuccessful, Describe(r));
+        Assert.True(b.IsSuccessful, Describe(b));
+    }
+
     private const string DomPP = "LabFlow.Domain.PatientPortal";
     private const string DomLP = "LabFlow.Domain.LabProcessing";
     private const string AppPP = "LabFlow.Application.PatientPortal";

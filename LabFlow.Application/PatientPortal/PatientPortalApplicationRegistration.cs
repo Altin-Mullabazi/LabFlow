@@ -1,3 +1,4 @@
+using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.PatientPortal.Queries;
 using LabFlow.Application.PatientPortal.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,9 @@ public static class PatientPortalApplicationRegistration
     public static IServiceCollection AddPatientPortalApplication(this IServiceCollection services)
     {
         services.AddScoped<AnalysisRequestService>();
+
+        // Default; the composition root replaces it with the configured window.
+        services.AddSingleton(new RequestMatchOptions());
 
         // Read-only queries offered to Lab Processing.
         services.AddScoped<IPatientQuery, PatientQuery>();
