@@ -24,6 +24,9 @@ public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
     /// <summary>PostgreSQL sequence that numbers sample barcodes.</summary>
     public const string SampleBarcodeSequence = "sample_barcode_seq";
 
+    /// <summary>PostgreSQL sequence that numbers reports.</summary>
+    public const string ReportNumberSequence = "report_number_seq";
+
     /// <summary>Assemblies whose entity configurations are applied. Tests add their own.</summary>
     protected virtual IEnumerable<Assembly> ConfigurationAssemblies => [typeof(LabFlowDbContext).Assembly];
 
@@ -50,6 +53,9 @@ public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
 
         // Numbers of sample barcodes (Lab Processing BarcodeGenerator); it never restarts.
         modelBuilder.HasSequence<long>(SampleBarcodeSequence);
+
+        // Numbers of reports (Patient Portal ReportNumberGenerator); it never restarts.
+        modelBuilder.HasSequence<long>(ReportNumberSequence);
 
         ConfigureAggregateRoots(modelBuilder);
     }

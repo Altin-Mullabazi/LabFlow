@@ -170,20 +170,88 @@ internal sealed class FakeAnalysisRequestRepository(Journal journal) : IAnalysis
     private static bool IsOpen(AnalysisRequest r) => r.Status is not (RequestStatus.Completed or RequestStatus.Cancelled);
 }
 
-internal sealed class FakeReportRepository : IReportRepository
+/// <summary>Reports in memory. Like EF, a report added gets its id only when the unit of work saves.</summary>
+internal sealed class FakeReportRepository(Journal? journal = null) : IReportRepository, IFakeStore
 {
-    /// <summary>Requests that have an Issued report.</summary>
+    private readonly List<Report> _pending = [];
+    private int _nextId = 800;
+
+    public List<Report> Saved { get; } = [];
+
+    /// <summary>Requests that have an Issued report, in addition to the issued reports in <see cref="Saved"/>.</summary>
     public HashSet<int> IssuedForRequests { get; } = [];
 
-    public Task<Report?> GetById(int id) => Task.FromResult<Report?>(null);
+    /// <summary>A report that already exists, with the given id.</summary>
+    public Report Seed(Report report, int id)
+    {
+        Saved.Add(Ids.Set(report, id));
+        return report;
+    }
 
-    public Task<bool> HasIssuedForRequest(int requestId) => Task.FromResult(IssuedForRequests.Contains(requestId));
+    public Task<Report?> GetById(int id) => Task.FromResult(Saved.SingleOrDefault(r => r.Id == id));
 
-    public Task<IReadOnlyList<Report>> ListByRequest(int requestId) => Task.FromResult<IReadOnlyList<Report>>([]);
+    public Task<bool> HasIssuedForRequest(int requestId) =>
+        Task.FromResult(IssuedForRequests.Contains(requestId)
+                        || Saved.Any(r => r.RequestId == requestId && r.Status == ReportStatus.Issued));
+
+    public Task<IReadOnlyList<Report>> ListByRequest(int requestId) =>
+        Task.FromResult<IReadOnlyList<Report>>(Saved.Where(r => r.RequestId == requestId).OrderByDescending(r => r.Id).ToList());
 
     public Task<IReadOnlyList<Report>> ListIssuedByPatient(int patientId) => Task.FromResult<IReadOnlyList<Report>>([]);
 
-    public Task Add(Report report) => Task.CompletedTask;
+    public Task Add(Report report)
+    {
+        journal?.Write("Add report");
+        _pending.Add(report);
+        return Task.CompletedTask;
+    }
+
+    public void AssignIds()
+    {
+        foreach (var report in _pending)
+        {
+            Saved.Add(Ids.Set(report, _nextId++));
+        }
+
+        _pending.Clear();
+    }
+}
+
+/// <summary>The Lab Processing result query: validated results set by the test, keyed by requested analysis id.</summary>
+internal sealed class FakeResultQuery : IResultQuery
+{
+    public Dictionary<int, ResultInfo> Validated { get; } = [];
+
+    /// <summary>The id lists passed to <see cref="GetValidatedResults"/>, one per call.</summary>
+    public List<IReadOnlyCollection<int>> Calls { get; } = [];
+
+    public void Set(int requestedAnalysisId, int resultId, DateTime validatedAt) =>
+        Validated[requestedAnalysisId] = new ResultInfo(resultId, requestedAnalysisId, 500, "5.4", "mmol/L", "3.9-5.6", "Normal", validatedAt);
+
+    public Task<IReadOnlyDictionary<int, ResultInfo>> GetValidatedResults(IReadOnlyCollection<int> requestedAnalysisIds)
+    {
+        Calls.Add(requestedAnalysisIds.ToList());
+        return Task.FromResult<IReadOnlyDictionary<int, ResultInfo>>(
+            Validated.Where(kv => requestedAnalysisIds.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value));
+    }
+
+    public Task<IReadOnlyList<ResultInfo>> GetResults(IReadOnlyCollection<int> resultIds) =>
+        Task.FromResult<IReadOnlyList<ResultInfo>>(
+            Validated.Values.Where(r => resultIds.Contains(r.ResultId)).OrderBy(r => r.ResultId).ToList());
+}
+
+/// <summary>Report numbers RPT-{year}-{n:D5}, counting from 1.</summary>
+internal sealed class FakeReportNumberGenerator(Journal journal) : IReportNumberGenerator
+{
+    public int Calls { get; private set; }
+
+    public Task<string> Next(int year)
+    {
+        Calls++;
+        var number = $"RPT-{year}-{Calls:D5}";
+        journal.Write("Number " + number);
+        return Task.FromResult(number);
+    }
 }
 
 /// <summary>The Lab Processing progress query: ids without an entry are <see cref="ProcessingProgress.NoProcess"/>.</summary>
