@@ -21,5 +21,11 @@ public interface IAnalysisProcessRepository
 
     Task<bool> HasOpenForRequestedAnalysis(int requestedAnalysisId);
 
+    /// <summary>
+    /// The processes whose result is Entered (waiting for validation), except those of
+    /// <paramref name="excludeEmployeeId"/>, ordered by id; <paramref name="page"/> starts at 1.
+    /// </summary>
+    Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize);
+
     Task Add(AnalysisProcess process);
 }

@@ -1,5 +1,6 @@
 using LabFlow.Application.LabProcessing.Ports;
 using LabFlow.Domain.LabProcessing.Entities;
+using LabFlow.Domain.LabProcessing.Enums;
 using LabFlow.Infrastructure.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,19 @@ internal sealed class AnalysisProcessRepository : IAnalysisProcessRepository
 
     public Task<bool> HasOpenForRequestedAnalysis(int requestedAnalysisId) =>
         _db.Set<AnalysisProcess>().AnyAsync(p => p.RequestedAnalysisId == requestedAnalysisId && p.IsOpen);
+
+    public async Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+
+        return await Processes
+            .Where(p => p.Result != null && p.Result.Status == ResultStatus.Entered && p.EmployeeId != excludeEmployeeId)
+            .OrderBy(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+    }
 
     public Task Add(AnalysisProcess process)
     {

@@ -202,6 +202,7 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
 {
     private readonly List<AnalysisProcess> _pending = [];
     private int _nextId = 500;
+    private int _nextResultId = 9000;
 
     public List<AnalysisProcess> Saved { get; } = [];
 
@@ -240,6 +241,17 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
         return Task.FromResult(Saved.Any(p => p.RequestedAnalysisId == requestedAnalysisId && p.IsOpen));
     }
 
+    public Task<IReadOnlyList<AnalysisProcess>> ListPendingValidation(int excludeEmployeeId, int page, int pageSize)
+    {
+        journal.Write("ListPendingValidation");
+        return Task.FromResult<IReadOnlyList<AnalysisProcess>>(Saved
+            .Where(p => p.Result?.Status == ResultStatus.Entered && p.EmployeeId != excludeEmployeeId)
+            .OrderBy(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList());
+    }
+
     public Task Add(AnalysisProcess process)
     {
         journal.Write("Add");
@@ -256,6 +268,12 @@ internal sealed class FakeAnalysisProcessRepository(Journal journal) : IAnalysis
         }
 
         _pending.Clear();
+
+        // A result recorded on a saved process gets its id on save too.
+        foreach (var result in Saved.Select(p => p.Result).Where(r => r is { Id: 0 }))
+        {
+            Ids.Set(result!, _nextResultId++);
+        }
     }
 }
 
@@ -293,10 +311,16 @@ internal sealed class FakeRequestedAnalysisQuery : IRequestedAnalysisQuery
         RequestedAnalysisStatusInfo status = RequestedAnalysisStatusInfo.SampleReceived) =>
         Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, AnalysisPriorityInfo.Routine, status);
 
+    /// <summary>The id lists passed to <see cref="GetRequestedAnalyses"/>, one per call.</summary>
+    public List<IReadOnlyCollection<int>> BatchCalls { get; } = [];
+
     public Task<RequestedAnalysisInfo?> GetRequestedAnalysis(int requestedAnalysisId) =>
         Task.FromResult(Items.GetValueOrDefault(requestedAnalysisId));
 
-    public Task<IReadOnlyList<RequestedAnalysisInfo>> GetRequestedAnalyses(IReadOnlyCollection<int> ids) =>
-        Task.FromResult<IReadOnlyList<RequestedAnalysisInfo>>(
+    public Task<IReadOnlyList<RequestedAnalysisInfo>> GetRequestedAnalyses(IReadOnlyCollection<int> ids)
+    {
+        BatchCalls.Add(ids.ToList());
+        return Task.FromResult<IReadOnlyList<RequestedAnalysisInfo>>(
             Items.Values.Where(i => ids.Contains(i.RequestedAnalysisId)).OrderBy(i => i.RequestedAnalysisId).ToList());
+    }
 }

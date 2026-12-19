@@ -10,6 +10,7 @@ public static class LabProcessingApplicationRegistration
     {
         services.AddScoped<SampleService>();
         services.AddScoped<AnalysisProcessService>();
+        services.AddScoped<ResultService>();
         return services;
     }
 }
