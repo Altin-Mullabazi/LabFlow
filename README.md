@@ -94,6 +94,31 @@ Variablat e mjedisit kanë përparësi edhe ndaj user-secrets, p.sh. `Connection
 dotnet run --project LabFlow.Api   # http://localhost:5025/health
 ```
 
+### Nisja nga zero
+
+Hapat për një databazë të re me administratorin e parë. Profilet `http` dhe `https` te
+`LabFlow.Api/Properties/launchSettings.json` vendosin `Database__InitializeOnStartup=true`: në nisje krijohet skema
+(`EnsureCreated`) dhe administratori nga `Admin:Email` dhe `Admin:Password` (opsionale: `Admin:PersonalNumber`,
+parazgjedhur `ADMIN-0001`, dhe `Admin:FullName`, parazgjedhur `Administrator`). Nëse njëra nga dy vlerat mungon,
+krijohet vetëm skema. Një databazë ekzistuese nuk ndryshohet: skema e re kërkon databazë të re.
+
+```bash
+docker compose up -d
+dotnet user-secrets set "Jwt:Key" "<çelës-i-gjatë-i-rastësishëm>" --project LabFlow.Api
+dotnet user-secrets set "Admin:Email" "<email-i-administratorit>" --project LabFlow.Api
+dotnet user-secrets set "Admin:Password" "<fjalëkalim-lokal>" --project LabFlow.Api
+dotnet run --project LabFlow.Api --launch-profile http
+```
+
+Hyrja e administratorit (token-i përdoret si `Authorization: Bearer <token>`):
+
+```bash
+curl -X POST http://localhost:5025/api/staff/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"<email-i-administratorit>","password":"<fjalëkalim-lokal>"}'
+```
+
+Rivendosja e databazës: `docker compose down -v`, pastaj `docker compose up -d` dhe `dotnet run` përsëri.
+
 ### Testet
 
 ```bash

@@ -5,10 +5,8 @@ namespace LabFlow.Infrastructure.Shared.Identity;
 
 /// <summary>
 /// Creates the login account of the first administrator from configuration (<c>Admin:Email</c>,
-/// <c>Admin:Password</c>, from user-secrets). Idempotent.
-/// TODO (M2): the account needs an employee whose Employee.Role is Administrator (the only source of the role).
-/// Once Employee exists, startup creates that employee first and then calls <see cref="Seed"/> with its id.
-/// Until then nothing calls this seeder at startup.
+/// <c>Admin:Password</c>, from user-secrets). Idempotent. Called at startup by <see cref="DatabaseInitializer"/>, which
+/// first creates the administrator employee (Employee.Role is the only source of the role) in the same transaction.
 /// </summary>
 public sealed class StaffAdministratorSeeder
 {

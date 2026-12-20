@@ -1,6 +1,8 @@
 using LabFlow.Application.Shared;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace LabFlow.Infrastructure.Shared;
 
@@ -15,4 +17,13 @@ public static class SharedInfrastructureRegistration
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         return services;
     }
+
+    /// <summary>
+    /// Registers <see cref="DatabaseInitializer"/>, which creates the database and the first administrator at startup.
+    /// It does nothing unless <c>Database:InitializeOnStartup</c> in <paramref name="configuration"/> is true (set by
+    /// launchSettings for local runs). Needs the staff accounts (AddStaffAccounts) and logging.
+    /// </summary>
+    public static IServiceCollection AddDatabaseInitialization(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddHostedService(sp => new DatabaseInitializer(
+            sp.GetRequiredService<IServiceScopeFactory>(), configuration, sp.GetRequiredService<ILogger<DatabaseInitializer>>()));
 }

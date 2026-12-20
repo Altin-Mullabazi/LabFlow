@@ -35,6 +35,8 @@ public static class CompositionRoot
         services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
         // Autentifikimi i stafit: Identity (Infrastructure) + JWT, CurrentUser dhe politikat (Api.Security).
         services.AddStaffAccounts(configuration).AddStaffSecurity(configuration).AddPatientSecurity(configuration);
+        // Creates the database and the first administrator at startup, only with Database:InitializeOnStartup=true.
+        services.AddDatabaseInitialization(configuration);
         services.AddLabProcessingApplication();
         services.AddLabProcessingInfrastructure();
         services.AddPatientPortalApplication();
