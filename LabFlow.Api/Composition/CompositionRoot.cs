@@ -1,6 +1,7 @@
 using LabFlow.Api.Security;
 using LabFlow.Application.LabProcessing;
 using LabFlow.Application.PatientPortal;
+using LabFlow.Application.PatientPortal.Auth;
 using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Domain.LabProcessing.Events;
 using LabFlow.Domain.PatientPortal.Events;
@@ -44,6 +45,10 @@ public static class CompositionRoot
         services.Replace(ServiceDescriptor.Singleton(new RequestMatchOptions
         {
             WindowDays = configuration.GetValue("Sample:RequestMatchWindowDays", 3)
+        }));
+        services.Replace(ServiceDescriptor.Singleton(new PhoneOptions
+        {
+            DefaultCountryCode = configuration.GetValue("Phone:DefaultCountryCode", "+383")!
         }));
 
         // Patient Portal observers of Lab Processing events (run by InProcessEventPublisher after the save).

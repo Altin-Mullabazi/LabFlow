@@ -13,12 +13,14 @@ public static class PatientPortalApplicationRegistration
     {
         services.AddScoped<AnalysisRequestService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<PatientService>();
 
         // Default; the composition root replaces it with the configured window.
         services.AddSingleton(new RequestMatchOptions());
 
         // Limits of one-time passwords (defaults of DDD 1.7).
         services.AddSingleton(new OtpOptions());
+        services.AddSingleton(new PhoneOptions());
 
         // Read-only queries offered to Lab Processing.
         services.AddScoped<IPatientQuery, PatientQuery>();

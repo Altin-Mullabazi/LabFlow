@@ -1,4 +1,5 @@
 using LabFlow.Application.LabProcessing.Queries;
+using LabFlow.Application.PatientPortal.Auth;
 using LabFlow.Application.PatientPortal.Ports;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Domain.PatientPortal.Entities;
@@ -25,8 +26,12 @@ internal sealed class FakePermittedStaff(int employeeId, string role, params str
     public bool HasPermission(string name) => permissions.Contains(name, StringComparer.Ordinal);
 }
 
-internal sealed class FakePatientRepository : IPatientRepository
+/// <summary>Patients in memory. Like EF, a patient added gets its id only when the unit of work saves.</summary>
+internal sealed class FakePatientRepository : IPatientRepository, IFakeStore
 {
+    private readonly List<Patient> _pending = [];
+    private int _nextId = 600;
+
     public List<Patient> Saved { get; } = [];
 
     public Patient Seed(int id)
@@ -40,12 +45,22 @@ internal sealed class FakePatientRepository : IPatientRepository
     public Task<Patient?> GetById(int id) => Task.FromResult(Saved.SingleOrDefault(p => p.Id == id));
 
     public Task<Patient?> FindByPersonalNumber(string personalNumber) =>
-        Task.FromResult(Saved.SingleOrDefault(p => p.PersonalNumber == personalNumber.Trim()));
+        Task.FromResult(Saved.Concat(_pending).SingleOrDefault(p => p.PersonalNumber == personalNumber.Trim()));
 
     public Task Add(Patient patient)
     {
-        Saved.Add(patient);
+        _pending.Add(patient);
         return Task.CompletedTask;
+    }
+
+    public void AssignIds()
+    {
+        foreach (var patient in _pending)
+        {
+            Saved.Add(Ids.Set(patient, _nextId++));
+        }
+
+        _pending.Clear();
     }
 }
 
@@ -306,4 +321,103 @@ internal sealed class FakeSmsSender : ISmsSender
 
         lock (_sent) _sent.Add((to, message));
     }
+}
+
+/// <summary>
+/// OTP challenges in memory with the same rules as the real store: consuming and counting failed attempts only change
+/// an active challenge, and the lock is set by the attempt that reaches the limit. Ids start at 1.
+/// </summary>
+internal sealed class FakeOtpStore : IOtpStore
+{
+    private sealed record Row(OtpChallenge Challenge)
+    {
+        public int FailedAttempts { get; set; }
+        public DateTime? ConsumedAt { get; set; }
+        public DateTime? LockedUntil { get; set; }
+    }
+
+    private readonly List<Row> _rows = [];
+
+    public IReadOnlyList<OtpChallenge> Saved => _rows.Select(r => r.Challenge).ToList();
+
+    public Task<OtpChallenge?> GetLatest(OtpPurpose purpose, string subject) =>
+        Task.FromResult(_rows
+            .Where(r => r.Challenge.Purpose == purpose && r.Challenge.Subject == subject)
+            .OrderByDescending(r => r.Challenge.CreatedAt).ThenByDescending(r => r.Challenge.Id)
+            .Select(Snapshot)
+            .FirstOrDefault());
+
+    public Task Save(OtpChallenge challenge)
+    {
+        _rows.Add(new Row(Ids.Set(challenge, _rows.Count + 1)));
+        return Task.CompletedTask;
+    }
+
+    public Task<int> CountRequestsSince(OtpPurpose purpose, string subject, DateTime since) =>
+        Task.FromResult(_rows.Count(r =>
+            r.Challenge.Purpose == purpose && r.Challenge.Subject == subject && r.Challenge.CreatedAt >= since));
+
+    public Task<bool> TryConsume(int challengeId, DateTime now)
+    {
+        var row = Active(challengeId, now);
+        if (row is not null) row.ConsumedAt = now;
+        return Task.FromResult(row is not null);
+    }
+
+    public Task<bool> RegisterFailedAttempt(int challengeId, DateTime now, int maxAttempts, TimeSpan lockDuration)
+    {
+        var row = Active(challengeId, now);
+        if (row is null) return Task.FromResult(false);
+        row.FailedAttempts++;
+        row.LockedUntil = row.FailedAttempts >= maxAttempts ? now + lockDuration : null;
+        return Task.FromResult(row.LockedUntil is not null);
+    }
+
+    public (int FailedAttempts, DateTime? ConsumedAt, DateTime? LockedUntil) State(int challengeId)
+    {
+        var row = _rows.Single(r => r.Challenge.Id == challengeId);
+        return (row.FailedAttempts, row.ConsumedAt, row.LockedUntil);
+    }
+
+    private Row? Active(int id, DateTime now) =>
+        _rows.SingleOrDefault(r => r.Challenge.Id == id && r.ConsumedAt is null && r.Challenge.ExpiresAt > now
+                                   && (r.LockedUntil is null || r.LockedUntil <= now));
+
+    /// <summary>What a fresh read returns: the challenge with its current counters, like EF loading the row.</summary>
+    private static OtpChallenge Snapshot(Row row)
+    {
+        var type = typeof(OtpChallenge);
+        type.GetProperty(nameof(OtpChallenge.FailedAttempts))!.SetValue(row.Challenge, row.FailedAttempts);
+        type.GetProperty(nameof(OtpChallenge.ConsumedAt))!.SetValue(row.Challenge, row.ConsumedAt);
+        type.GetProperty(nameof(OtpChallenge.LockedUntil))!.SetValue(row.Challenge, row.LockedUntil);
+        return row.Challenge;
+    }
+}
+
+/// <summary>A readable, deterministic hasher: hash = "h:{salt}:{code}". Salts count up.</summary>
+internal sealed class FakeOtpHasher : IOtpHasher
+{
+    private int _salts;
+
+    public string NewSalt() => $"salt{++_salts}";
+
+    public string Hash(string code, string salt) => $"h:{salt}:{code}";
+
+    public bool Verify(string code, string salt, string hash) => Hash(code, salt) == hash;
+}
+
+/// <summary>Returns the queued codes in order, then "123456".</summary>
+internal sealed class FakeOtpCodeGenerator : IOtpCodeGenerator
+{
+    public Queue<string> Next { get; } = new();
+
+    public string Generate() => Next.Count > 0 ? Next.Dequeue() : "123456";
+}
+
+/// <summary>A clock the test moves forward.</summary>
+internal sealed class MovableClock(DateTime utcNow) : LabFlow.Application.Shared.IClock
+{
+    public DateTime UtcNow { get; private set; } = utcNow;
+
+    public void Advance(TimeSpan by) => UtcNow += by;
 }
