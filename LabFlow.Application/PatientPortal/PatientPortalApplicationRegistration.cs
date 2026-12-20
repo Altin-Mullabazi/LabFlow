@@ -14,6 +14,7 @@ public static class PatientPortalApplicationRegistration
         services.AddScoped<AnalysisRequestService>();
         services.AddScoped<ReportService>();
         services.AddScoped<PatientService>();
+        services.AddScoped<PortalAuthService>();
 
         // Default; the composition root replaces it with the configured window.
         services.AddSingleton(new RequestMatchOptions());

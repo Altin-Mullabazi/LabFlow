@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using LabFlow.Api.Security;
+using LabFlow.Application.PatientPortal.Auth;
 using LabFlow.Application.Shared.Auth;
 using Microsoft.AspNetCore.Http;
 using Xunit;
@@ -38,5 +40,41 @@ public class CurrentUserTests
     {
         Assert.Equal([Roles.Administrator, Roles.LabEmployee, Roles.Technician], StaffPolicies.ConstantsOf(typeof(Roles)));
         Assert.Equal([Permissions.CanReopenAnalysis], StaffPolicies.ConstantsOf(typeof(Permissions)));
+    }
+
+    private static CurrentUser For(params Claim[] claims) =>
+        new(new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, PatientSecurity.Scheme)) }
+        });
+
+    [Fact]
+    public void A_patient_principal_is_a_patient_with_only_an_id()
+    {
+        var user = For(new Claim("sub", "42"), new Claim(PatientTokenDefaults.KindClaim, PatientTokenDefaults.Kind));
+
+        Assert.Equal(UserKind.Patient, user.Kind);
+        Assert.Equal(42, user.PatientId);
+        Assert.Null(user.EmployeeId);
+        Assert.Null(user.Role);
+        Assert.False(user.HasPermission(Permissions.CanReopenAnalysis));
+    }
+
+    [Fact]
+    public void A_staff_principal_has_no_patient_id()
+    {
+        var state = new StaffAccountState(5, true, Roles.LabEmployee, new HashSet<string>());
+        var context = new DefaultHttpContext { User = StaffAccountLoader.CreatePrincipal(state, StaffSecurity.Scheme) };
+
+        Assert.Null(new CurrentUser(new HttpContextAccessor { HttpContext = context }).PatientId);
+    }
+
+    [Fact]
+    public void A_principal_without_a_known_kind_is_no_user()
+    {
+        var user = For(new Claim("sub", "42"), new Claim(PatientTokenDefaults.KindClaim, "Other"));
+
+        Assert.Throws<InvalidOperationException>(() => user.Kind);
+        Assert.Null(user.PatientId);
     }
 }

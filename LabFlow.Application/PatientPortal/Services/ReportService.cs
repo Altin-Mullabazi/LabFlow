@@ -12,9 +12,10 @@ using LabFlow.Domain.Shared;
 namespace LabFlow.Application.PatientPortal.Services;
 
 /// <summary>
-/// Issuing, revoking and listing reports and resending their notification by laboratory staff (DDD 1.4, 1.10, 1.11). Every operation checks the
-/// caller's role first. Changes are saved through <see cref="IUnitOfWork"/> with their audit row; domain events are
-/// published only after the change is saved, never inside the transaction. Lab Processing is read only through
+/// Issuing, revoking and listing reports and resending their notification by laboratory staff, and reading issued
+/// reports by the patient (DDD 1.4, 1.10, 1.11, 1.12). Every operation checks the caller first: the staff role, or that
+/// the caller is a logged-in patient. Changes are saved through <see cref="IUnitOfWork"/> with their audit
+/// row; domain events are published only after the change is saved, never inside the transaction. Lab Processing is read only through
 /// <see cref="IAnalysisProgressQuery"/> and <see cref="IResultQuery"/> (rule M2).
 /// </summary>
 public sealed class ReportService
@@ -24,6 +25,7 @@ public sealed class ReportService
     private readonly IReportRepository _reports;
     private readonly IAnalysisRequestRepository _requests;
     private readonly IPatientRepository _patients;
+    private readonly IAnalysisTypeRepository _analysisTypes;
     private readonly IAnalysisProgressQuery _progress;
     private readonly IResultQuery _results;
     private readonly IReportNumberGenerator _numbers;
@@ -38,6 +40,7 @@ public sealed class ReportService
         IReportRepository reports,
         IAnalysisRequestRepository requests,
         IPatientRepository patients,
+        IAnalysisTypeRepository analysisTypes,
         IAnalysisProgressQuery progress,
         IResultQuery results,
         IReportNumberGenerator numbers,
@@ -51,6 +54,7 @@ public sealed class ReportService
         _reports = reports;
         _requests = requests;
         _patients = patients;
+        _analysisTypes = analysisTypes;
         _progress = progress;
         _results = results;
         _numbers = numbers;
@@ -166,6 +170,47 @@ public sealed class ReportService
         await _unitOfWork.SaveChanges();
     }
 
+    /// <summary>The logged-in patient's issued reports, newest first.</summary>
+    public async Task<IReadOnlyList<ReportSummary>> GetMyReports()
+    {
+        var patientId = PatientGuard.Require(_currentUser);
+
+        var reports = await _reports.ListIssuedByPatient(patientId);
+        return reports.Select(Summary).ToList();
+    }
+
+    /// <summary>
+    /// One issued report of the logged-in patient with its results. A report that does not exist, is not issued or
+    /// belongs to someone else gives the same <see cref="NotFoundException"/>, so other patients' reports cannot be probed.
+    /// </summary>
+    public async Task<PortalReportDetail> GetMyReport(int reportId)
+    {
+        var patientId = PatientGuard.Require(_currentUser);
+        var notFound = new NotFoundException($"Report {reportId} does not exist.");
+
+        var report = await _reports.GetById(reportId);
+        if (report is not { Status: ReportStatus.Issued })
+        {
+            throw notFound;
+        }
+
+        var request = await _requests.GetById(report.RequestId);
+        if (request is null || request.PatientId != patientId)
+        {
+            throw notFound;
+        }
+
+        var results = await _results.GetResults(report.ResultIds);
+        var typeOfItem = request.Items.ToDictionary(i => i.Id, i => i.AnalysisTypeId);
+        var types = (await _analysisTypes.GetByIds(typeOfItem.Values.Distinct())).ToDictionary(t => t.Id);
+
+        return new PortalReportDetail(report.Id, report.ReportNumber, report.IssuedAt!.Value, results.Select(r =>
+        {
+            var type = types[typeOfItem[r.RequestedAnalysisId]];
+            return new PortalReportResult(type.Code, type.Name, r.Value, r.Unit, r.NormalRange, r.Interpretation);
+        }).ToList());
+    }
+
     /// <summary>All reports of the request, in any status, newest first.</summary>
     public async Task<IReadOnlyList<ReportSummary>> GetRequestReports(int requestId)
     {
@@ -177,7 +222,9 @@ public sealed class ReportService
         }
 
         var reports = await _reports.ListByRequest(requestId);
-        return reports.Select(r => new ReportSummary(
-            r.Id, r.ReportNumber, r.RequestId, r.Status.ToString(), r.IssuedAt, r.DocumentLocation, r.ResultIds)).ToList();
+        return reports.Select(Summary).ToList();
     }
+
+    private static ReportSummary Summary(Report r) =>
+        new(r.Id, r.ReportNumber, r.RequestId, r.Status.ToString(), r.IssuedAt, r.DocumentLocation, r.ResultIds);
 }

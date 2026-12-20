@@ -118,13 +118,16 @@ public class QueuedSmsSenderTests
     [Fact]
     public async Task StopAsync_gives_up_after_the_drain_timeout_and_logs_only_the_count_left()
     {
-        _inner.OnSend = (_, _) => new TaskCompletionSource().Task; // the provider hangs
+        var busy = new TaskCompletionSource();
+        _inner.OnSend = (_, _) => { busy.TrySetResult(); return new TaskCompletionSource().Task; }; // the provider hangs
         var (sender, service) = Queued(_inner, _logger, drainTimeout: TimeSpan.FromMilliseconds(50));
         await service.StartAsync(CancellationToken.None);
         for (var i = 0; i < 4; i++)
         {
             await sender.Send(Phone, $"m{i}");
         }
+
+        await busy.Task.WaitAsync(Timeout); // the first message is in the provider before the shutdown starts
 
         await service.StopAsync(CancellationToken.None).WaitAsync(Timeout);
 

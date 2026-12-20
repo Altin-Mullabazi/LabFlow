@@ -16,6 +16,7 @@ public static class PatientPortalInfrastructureRegistration
         services.AddScoped<IAnalysisRequestRepository, AnalysisRequestRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
         services.AddScoped<IReportNumberGenerator, ReportNumberGenerator>();
+        services.AddScoped<ITokenService, PatientTokenService>();
 
         // One-time passwords: the store runs its statements immediately (not through the unit of work).
         services.AddScoped<IOtpStore, OtpStore>();

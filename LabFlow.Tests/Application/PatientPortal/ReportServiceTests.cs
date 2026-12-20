@@ -38,6 +38,7 @@ public class ReportServiceTests
     private readonly FakeAuditLog _audit;
     private readonly FakePatientRepository _patients = new();
     private readonly FakeSmsSender _sms = new();
+    private readonly FakeAnalysisTypeRepository _types = new();
 
     public ReportServiceTests()
     {
@@ -50,7 +51,7 @@ public class ReportServiceTests
     }
 
     private ReportService Service(ICurrentUser user) =>
-        new(_reports, _requests, _patients, _progress, _results, _numbers, _sms, _events, _unitOfWork, new FixedClock(Now), user, _audit);
+        new(_reports, _requests, _patients, _types, _progress, _results, _numbers, _sms, _events, _unitOfWork, new FixedClock(Now), user, _audit);
 
     private ReportService As(string role) => Service(FakeCurrentUser.Staff(LabEmployeeId, role));
 
@@ -426,6 +427,110 @@ public class ReportServiceTests
 
         Assert.Equal("The patient's phone is not verified.", e.Message);
         Assert.Empty(_sms.Sent);
+        AssertNothingSavedOrPublished();
+    }
+
+    // Patient side: GetMyReports, GetMyReport
+
+    private const int OtherPatientId = 99;
+    private const int OtherRequestId = 71;
+
+    private ReportService AsPatient(int patientId = PatientId) => Service(FakeCurrentUser.Patient(patientId));
+
+    /// <summary>Request 70 of patient 42 with two validated results, and request 71 of patient 99.</summary>
+    private void SeedPortal()
+    {
+        SeedReportable();
+        _requests.Seed(AnalysisRequest.Create(OtherPatientId, Now.AddDays(-1), "", [(11, Priority.Routine)]), OtherRequestId, 711);
+        _reports.PatientOfRequest = id => _requests.GetById(id).Result?.PatientId;
+        _types.Seed(11, "CBC");
+        _types.Seed(12, "GLU");
+    }
+
+    private Report SeedPortalReport(int id, ReportStatus status, int requestId = RequestId, int[]? resultIds = null, DateTime? issuedAt = null)
+    {
+        var report = Report.CreateDraft($"RPT-2026-{id:D5}", requestId, resultIds ?? [CbcResult, GlucoseResult]);
+        if (status != ReportStatus.Draft) report.Issue(issuedAt ?? Now.AddDays(-1), $"reports/{id}");
+        if (status == ReportStatus.Revoked) report.Revoke();
+        report.ClearEvents();
+        return _reports.Seed(report, id);
+    }
+
+    [Fact]
+    public async Task GetMyReports_lists_only_the_patients_own_issued_reports_newest_first()
+    {
+        SeedPortal();
+        SeedPortalReport(850, ReportStatus.Issued, issuedAt: Now.AddDays(-3));
+        SeedPortalReport(851, ReportStatus.Revoked);
+        SeedPortalReport(852, ReportStatus.Draft);
+        SeedPortalReport(853, ReportStatus.Issued, issuedAt: Now.AddDays(-1));
+        SeedPortalReport(854, ReportStatus.Issued, requestId: OtherRequestId, resultIds: [9100]);
+
+        var reports = await AsPatient().GetMyReports();
+
+        Assert.Equal([853, 850], reports.Select(r => r.ReportId));
+        Assert.All(reports, r => Assert.Equal("Issued", r.Status));
+        AssertNothingSavedOrPublished();
+    }
+
+    [Fact]
+    public async Task GetMyReport_returns_the_results_with_analysis_names_and_no_Lab_Processing_ids()
+    {
+        SeedPortal();
+        SeedPortalReport(850, ReportStatus.Issued);
+
+        var detail = await AsPatient().GetMyReport(850);
+
+        Assert.Equal((850, "RPT-2026-00850", Now.AddDays(-1)), (detail.ReportId, detail.ReportNumber, detail.IssuedAt));
+        Assert.Equal(
+            [
+                new PortalReportResult("CBC", "Analysis CBC", "5.4", "mmol/L", "3.9-5.6", "Normal"),
+                new PortalReportResult("GLU", "Analysis GLU", "5.4", "mmol/L", "3.9-5.6", "Normal")
+            ],
+            detail.Results);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("another patient's")]
+    [InlineData("revoked")]
+    [InlineData("draft")]
+    [InlineData("unknown")]
+    public async Task GetMyReport_gives_the_identical_NotFound_for_reports_the_patient_may_not_see(string which)
+    {
+        SeedPortal();
+        SeedPortalReport(850, ReportStatus.Issued, requestId: OtherRequestId, resultIds: [9100]);
+        SeedPortalReport(851, ReportStatus.Revoked);
+        SeedPortalReport(852, ReportStatus.Draft);
+        var id = which switch { "another patient's" => 850, "revoked" => 851, "draft" => 852, _ => 999 };
+
+        var e = await Assert.ThrowsAsync<NotFoundException>(() => AsPatient().GetMyReport(id));
+
+        Assert.Equal($"Report {id} does not exist.", e.Message);
+        Assert.Empty(_results.Calls);
+    }
+
+    [Theory]
+    [InlineData(Roles.LabEmployee)]
+    [InlineData(Roles.Administrator)]
+    [InlineData("Anonymous")]
+    public async Task Staff_and_anonymous_callers_are_forbidden_on_the_patient_operations(string who)
+    {
+        SeedPortal();
+        SeedPortalReport(850, ReportStatus.Issued);
+        var service = who == "Anonymous" ? Service(FakeCurrentUser.Anonymous()) : As(who);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetMyReports());
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetMyReport(850));
+    }
+
+    [Fact]
+    public async Task A_patient_calling_IssueReport_is_forbidden()
+    {
+        SeedReportable();
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => AsPatient().IssueReport(RequestId));
+
         AssertNothingSavedOrPublished();
     }
 }

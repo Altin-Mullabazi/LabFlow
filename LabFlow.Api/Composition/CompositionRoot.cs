@@ -34,7 +34,7 @@ public static class CompositionRoot
         // Handler-at regjistrohen nga modulet me services.AddEventHandler<TEvent, THandler>().
         services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
         // Autentifikimi i stafit: Identity (Infrastructure) + JWT, CurrentUser dhe politikat (Api.Security).
-        services.AddStaffAccounts(configuration).AddStaffSecurity(configuration);
+        services.AddStaffAccounts(configuration).AddStaffSecurity(configuration).AddPatientSecurity(configuration);
         services.AddLabProcessingApplication();
         services.AddLabProcessingInfrastructure();
         services.AddPatientPortalApplication();

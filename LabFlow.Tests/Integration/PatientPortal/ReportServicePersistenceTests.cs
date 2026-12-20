@@ -215,6 +215,7 @@ public class ReportServicePersistenceTests
             sp.GetRequiredService<IReportRepository>(),
             sp.GetRequiredService<IAnalysisRequestRepository>(),
             sp.GetRequiredService<IPatientRepository>(),
+            sp.GetRequiredService<IAnalysisTypeRepository>(),
             sp.GetRequiredService<IAnalysisProgressQuery>(),
             sp.GetRequiredService<IResultQuery>(),
             barrier is null ? numbers : new BarrierNumberGenerator(numbers, barrier),

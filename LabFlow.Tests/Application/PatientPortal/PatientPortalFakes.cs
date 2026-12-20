@@ -212,7 +212,13 @@ internal sealed class FakeReportRepository(Journal? journal = null) : IReportRep
     public Task<IReadOnlyList<Report>> ListByRequest(int requestId) =>
         Task.FromResult<IReadOnlyList<Report>>(Saved.Where(r => r.RequestId == requestId).OrderByDescending(r => r.Id).ToList());
 
-    public Task<IReadOnlyList<Report>> ListIssuedByPatient(int patientId) => Task.FromResult<IReadOnlyList<Report>>([]);
+    /// <summary>Which patient a request belongs to; needed by <see cref="ListIssuedByPatient"/>.</summary>
+    public Func<int, int?> PatientOfRequest { get; set; } = _ => null;
+
+    public Task<IReadOnlyList<Report>> ListIssuedByPatient(int patientId) =>
+        Task.FromResult<IReadOnlyList<Report>>(Saved
+            .Where(r => r.Status == ReportStatus.Issued && PatientOfRequest(r.RequestId) == patientId)
+            .OrderByDescending(r => r.IssuedAt).ThenByDescending(r => r.Id).ToList());
 
     public Task Add(Report report)
     {
@@ -420,4 +426,16 @@ internal sealed class MovableClock(DateTime utcNow) : LabFlow.Application.Shared
     public DateTime UtcNow { get; private set; } = utcNow;
 
     public void Advance(TimeSpan by) => UtcNow += by;
+}
+
+/// <summary>Issues "token-{patientId}" and records every call.</summary>
+internal sealed class FakeTokenService : ITokenService
+{
+    public List<(int PatientId, TimeSpan Lifetime)> Issued { get; } = [];
+
+    public LabFlow.Application.PatientPortal.Dtos.AuthToken IssuePatientToken(int patientId, TimeSpan lifetime)
+    {
+        Issued.Add((patientId, lifetime));
+        return new($"token-{patientId}", new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
 }
