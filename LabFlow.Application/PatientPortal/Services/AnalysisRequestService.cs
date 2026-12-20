@@ -9,8 +9,9 @@ using LabFlow.Domain.PatientPortal.Entities;
 namespace LabFlow.Application.PatientPortal.Services;
 
 /// <summary>
-/// Registration, cancellation, reopening and reading of analysis requests by laboratory staff (DDD 1.4, 1.10, 1.11).
-/// Every operation checks the caller's role first. Changes are saved through <see cref="IUnitOfWork"/>, each with its
+/// Registration, cancellation, reopening and reading of analysis requests by laboratory staff (DDD 1.4, 1.10, 1.11),
+/// and reading of the logged-in patient's own requests for the portal (<see cref="GetMyRequests"/>).
+/// Every operation checks the caller first: staff operations their role, GetMyRequests a patient token. Changes are saved through <see cref="IUnitOfWork"/>, each with its
 /// audit row in the same save. Processing progress is read only through <see cref="IAnalysisProgressQuery"/>
 /// (rule M2). This service publishes no events.
 /// </summary>
@@ -204,6 +205,36 @@ public sealed class AnalysisRequestService
 
         var requests = await _requests.ListByPatient(patientId, onlyOpen, page, pageSize);
         return requests.Select(ToSummary).ToList();
+    }
+
+    /// <summary>
+    /// The logged-in patient's requests, newest first, each with the type and status of its analyses. A read only:
+    /// no audit row and no save. The status of an analysis comes from the request itself, not from Lab Processing.
+    /// </summary>
+    public async Task<IReadOnlyList<PortalRequestSummary>> GetMyRequests()
+    {
+        var patientId = PatientGuard.Require(_currentUser);
+
+        var requests = (await _requests.ListByPatient(patientId, onlyOpen: false, page: 1, pageSize: MaxPageSize))
+            .OrderByDescending(r => r.RequestDate)
+            .ThenByDescending(r => r.Id)
+            .ToList();
+        if (requests.Count == 0)
+        {
+            return [];
+        }
+
+        // One call for the types of all requests (no N+1).
+        var typeIds = requests.SelectMany(r => r.Items).Select(i => i.AnalysisTypeId).Distinct().ToList();
+        var types = (await _analysisTypes.GetByIds(typeIds)).ToDictionary(t => t.Id);
+
+        return requests
+            .Select(r => new PortalRequestSummary(r.Id, r.RequestDate, r.Status.ToString(), r.Items
+                .Select(i => types.TryGetValue(i.AnalysisTypeId, out var type)
+                    ? new PortalRequestedAnalysis(type.Code, type.Name, i.Status.ToString())
+                    : new PortalRequestedAnalysis("?", "?", i.Status.ToString())) // a missing type must not break the page
+                .ToList()))
+            .ToList();
     }
 
     private async Task<AnalysisRequest> RequireRequest(int requestId) =>

@@ -11,6 +11,7 @@ using LabFlow.Application.PatientPortal.Ports;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Domain.LabProcessing.Enums;
 using LabFlow.Domain.PatientPortal.Entities;
+using LabFlow.Domain.PatientPortal.Enums;
 using LabFlow.Tests.Application.PatientPortal;
 using LabFlow.Tests.Integration.Concurrency;
 using LabFlow.Tests.Integration.LabProcessing;
@@ -123,6 +124,7 @@ public class PortalControllerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/reports", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/reports/1", staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/requests", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Send("GET", "/api/requests/999999/reports", staff)).StatusCode); // still valid for staff
     }
 
@@ -132,6 +134,57 @@ public class PortalControllerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/reports", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/reports/1", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/reports", "not-a-token")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/api/portal/requests", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_patient_token_reads_the_patients_own_requests_with_the_status_of_each_analysis()
+    {
+        var typeId = await TestPatientPortal.CreateAnalysisType(_db);
+        var personalNumber = await VerifiedPatient();
+        var requestId = await CreateRequestOf(personalNumber, typeId, TestPatientPortal.RequestedAt);
+        await Send("POST", "/api/portal/otp", null, new RequestOtpBody(personalNumber));
+        var token = await PatientToken(personalNumber);
+
+        var response = await Send("GET", "/api/portal/requests", token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("priority", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("clinicalNotes", body, StringComparison.OrdinalIgnoreCase);
+        var summary = Assert.Single((await response.Content.ReadFromJsonAsync<List<PortalRequestSummary>>())!);
+        Assert.Equal((requestId, TestPatientPortal.RequestedAt, "Registered"),
+            (summary.RequestId, summary.RequestDate, summary.Status));
+        var analysis = Assert.Single(summary.Analyses);
+        Assert.Equal(("Complete blood count", "Requested"), (analysis.AnalysisTypeName, analysis.Status));
+        Assert.StartsWith("T", analysis.AnalysisTypeCode);
+    }
+
+    [Fact]
+    public async Task A_patient_does_not_see_the_requests_of_another_patient()
+    {
+        var typeId = await TestPatientPortal.CreateAnalysisType(_db);
+        var patientA = await VerifiedPatient();
+        var patientB = await VerifiedPatient();
+        var requestOfA = await CreateRequestOf(patientA, typeId, TestPatientPortal.RequestedAt);
+        await CreateRequestOf(patientB, typeId, TestPatientPortal.RequestedAt);
+        await Send("POST", "/api/portal/otp", null, new RequestOtpBody(patientA));
+        var token = await PatientToken(patientA);
+
+        var requests = (await (await Send("GET", "/api/portal/requests", token)).Content
+            .ReadFromJsonAsync<List<PortalRequestSummary>>())!;
+
+        Assert.Equal([requestOfA], requests.Select(r => r.RequestId));
+    }
+
+    private async Task<int> CreateRequestOf(string personalNumber, int typeId, DateTime requestedAt)
+    {
+        await using var ctx = _db.NewContext();
+        var patientId = (await ctx.Set<Patient>().SingleAsync(p => p.PersonalNumber == personalNumber)).Id;
+        var request = AnalysisRequest.Create(patientId, requestedAt, "secret notes", [(typeId, Priority.Urgent)]);
+        ctx.Add(request);
+        await ctx.SaveChangesAsync();
+        return request.Id;
     }
 
     /// <summary>A patient with a verified phone; optionally a login code is requested at once.</summary>

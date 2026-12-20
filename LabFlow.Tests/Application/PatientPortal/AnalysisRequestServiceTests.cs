@@ -555,4 +555,118 @@ public class AnalysisRequestServiceTests
 
         Assert.Empty(_requests.ListByPatientCalls);
     }
+
+    // GetMyRequests: the logged-in patient's own requests for the portal.
+
+    private const int OtherPatientId = 43;
+
+    private AnalysisRequestService AsPatient(int patientId = PatientId) => Service(FakeCurrentUser.Patient(patientId));
+
+    private AnalysisRequest SeedRequestOf(int patientId, DateTime requestDate, int id, params int[] typeIds)
+    {
+        var request = AnalysisRequest.Create(patientId, requestDate, "private notes",
+            typeIds.Select(t => (t, Priority.Urgent)));
+        return _requests.Seed(request, id, typeIds.Select((_, i) => id * 10 + i).ToArray());
+    }
+
+    [Fact]
+    public async Task GetMyRequests_returns_only_the_requests_of_the_logged_in_patient()
+    {
+        SeedRequestOf(PatientId, Now.AddDays(-1), 80, TypeCbc);
+        SeedRequestOf(OtherPatientId, Now.AddDays(-1), 81, TypeGlucose);
+
+        var requests = await AsPatient().GetMyRequests();
+
+        Assert.Equal(80, Assert.Single(requests).RequestId);
+        Assert.Equal((PatientId, false, 1, AnalysisRequestService.MaxPageSize), Assert.Single(_requests.ListByPatientCalls));
+    }
+
+    [Fact]
+    public async Task GetMyRequests_returns_the_type_and_status_of_each_analysis_including_a_cancelled_one()
+    {
+        var request = SeedRequest();
+        request.CancelItem(Glucose);
+
+        var summary = Assert.Single(await AsPatient().GetMyRequests());
+
+        Assert.Equal((RequestId, Now.AddDays(-1), "Registered"), (summary.RequestId, summary.RequestDate, summary.Status));
+        Assert.Equal(
+            [
+                new PortalRequestedAnalysis("CBC", "Analysis CBC", "Requested"),
+                new PortalRequestedAnalysis("GLU", "Analysis GLU", "Cancelled")
+            ],
+            summary.Analyses);
+        AssertNothingSaved();
+    }
+
+    [Fact]
+    public async Task GetMyRequests_reads_the_analysis_types_of_all_requests_in_one_call()
+    {
+        SeedRequestOf(PatientId, Now.AddDays(-2), 80, TypeCbc);
+        SeedRequestOf(PatientId, Now.AddDays(-1), 81, TypeGlucose, TypeCbc);
+
+        await AsPatient().GetMyRequests();
+
+        Assert.Equal([TypeCbc, TypeGlucose], Assert.Single(_types.GetByIdsCalls).Order());
+    }
+
+    [Fact]
+    public async Task GetMyRequests_returns_the_newest_first()
+    {
+        SeedRequestOf(PatientId, Now.AddDays(-3), 80, TypeCbc);
+        SeedRequestOf(PatientId, Now.AddDays(-1), 81, TypeCbc);
+        SeedRequestOf(PatientId, Now.AddDays(-1), 82, TypeCbc);
+        SeedRequestOf(PatientId, Now.AddDays(-2), 83, TypeCbc);
+
+        var requests = await AsPatient().GetMyRequests();
+
+        Assert.Equal([82, 81, 83, 80], requests.Select(r => r.RequestId));
+    }
+
+    [Fact]
+    public async Task GetMyRequests_of_a_patient_without_requests_is_empty()
+    {
+        SeedRequestOf(OtherPatientId, Now.AddDays(-1), 81, TypeCbc);
+
+        Assert.Empty(await AsPatient().GetMyRequests());
+        Assert.Empty(_types.GetByIdsCalls);
+    }
+
+    [Fact]
+    public async Task GetMyRequests_shows_a_missing_analysis_type_as_a_question_mark()
+    {
+        SeedRequestOf(PatientId, Now.AddDays(-1), 80, 999);
+
+        var analysis = Assert.Single(Assert.Single(await AsPatient().GetMyRequests()).Analyses);
+
+        Assert.Equal(new PortalRequestedAnalysis("?", "?", "Requested"), analysis);
+    }
+
+    [Theory]
+    [InlineData(Roles.LabEmployee)]
+    [InlineData(Roles.Administrator)]
+    [InlineData(Roles.Technician)]
+    public async Task GetMyRequests_is_Forbidden_for_staff(string role)
+    {
+        SeedRequest();
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => As(role).GetMyRequests());
+        Assert.Empty(_requests.ListByPatientCalls);
+    }
+
+    [Fact]
+    public async Task GetMyRequests_without_a_logged_in_user_is_Forbidden()
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(FakeCurrentUser.Anonymous()).GetMyRequests());
+        Assert.Empty(_requests.ListByPatientCalls);
+    }
+
+    [Fact]
+    public void The_portal_request_DTOs_have_no_priority_clinical_notes_reopening_or_internal_ids()
+    {
+        Assert.Equal(["RequestId", "RequestDate", "Status", "Analyses"],
+            typeof(PortalRequestSummary).GetProperties().Select(p => p.Name));
+        Assert.Equal(["AnalysisTypeCode", "AnalysisTypeName", "Status"],
+            typeof(PortalRequestedAnalysis).GetProperties().Select(p => p.Name));
+    }
 }
