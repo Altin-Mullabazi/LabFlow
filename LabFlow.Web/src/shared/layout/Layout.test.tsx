@@ -54,6 +54,16 @@ describe('Layout', () => {
     expect(nav().querySelector('a.active')?.getAttribute('aria-current')).toBe('page')
   })
 
+  it('shows the caption under the logo and keeps "Stafi" secondary to the patient portal', async () => {
+    healthy()
+    await renderRoutes(m, routes, '/')
+
+    expect(m.container.querySelector('.brand')?.textContent).toBe('LabFlowPortali i laboratorit')
+    expect(m.container.querySelector('.brand small')?.textContent).toBe('Portali i laboratorit')
+    expect(nav().querySelector('.patient-nav-link')?.textContent).toBe('Portali i pacientit')
+    expect(nav().querySelector('.staff-nav-link')?.textContent).toBe('Stafi')
+  })
+
   it('opens the mobile menu, closes it with Escape and after navigating', async () => {
     healthy()
     await renderRoutes(m, routes, '/')
