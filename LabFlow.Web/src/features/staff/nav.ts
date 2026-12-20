@@ -17,6 +17,7 @@ export const staffNavItems: StaffNavItem[] = [
   { to: '/staff/worklist', label: 'Lista ime e punës', roles: [StaffRoles.Technician] },
   { to: '/staff/validation', label: 'Validimi', roles: [StaffRoles.Technician] },
   { to: '/staff/worklists', label: 'Lista e punës e punonjësit', roles: [StaffRoles.LabEmployee, StaffRoles.Administrator] },
+  { to: '/staff/employees', label: 'Punonjësit', roles: [StaffRoles.Administrator] },
 ]
 
 /** The items a role may see; without a role only the items open to everyone. */

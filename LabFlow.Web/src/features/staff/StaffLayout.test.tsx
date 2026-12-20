@@ -65,6 +65,7 @@ describe('StaffLayout', () => {
       'Ballina',
       'Mostrat',
       'Lista e punës e punonjësit',
+      'Punonjësit',
       'Vetëm admin',
       'Teknik dhe admin',
     ])

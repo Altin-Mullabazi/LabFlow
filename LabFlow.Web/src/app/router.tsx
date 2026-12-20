@@ -17,6 +17,10 @@ import { RecordResultPage } from '../features/staff/processing/pages/RecordResul
 import { StaffWorklistsPage } from '../features/staff/processing/pages/StaffWorklistsPage'
 import { ValidationPage } from '../features/staff/processing/pages/ValidationPage'
 import { StaffRoles } from '../features/staff/roles'
+import { EmployeeDetailPage } from '../features/staff/employees/pages/EmployeeDetailPage'
+import { EmployeesPage } from '../features/staff/employees/pages/EmployeesPage'
+import { NewEmployeePage } from '../features/staff/employees/pages/NewEmployeePage'
+import { AccountPage } from '../features/staff/pages/AccountPage'
 import { RequireStaff } from '../features/staff/RequireStaff'
 import { StaffLayout } from '../features/staff/StaffLayout'
 import { Layout } from '../shared/layout/Layout'
@@ -96,6 +100,31 @@ export const router = createBrowserRouter([
               </RequireStaff>
             ),
           },
+          {
+            path: 'employees',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Administrator]}>
+                <EmployeesPage />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: 'employees/new',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Administrator]}>
+                <NewEmployeePage />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: 'employees/:id',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Administrator]}>
+                <EmployeeDetailPage />
+              </RequireStaff>
+            ),
+          },
+          { path: 'account', element: <AccountPage /> },
           {
             path: 'worklists',
             element: (

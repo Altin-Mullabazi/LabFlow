@@ -4,8 +4,8 @@ import type { PendingResultItem, WorklistItem } from './types'
 
 /** The calls of the processing screens, all with the token of the staff session (staffRequest). */
 
-export function getWorklist(employeeId: number, page: number, signal?: AbortSignal): Promise<WorklistItem[]> {
-  return staffRequest(`/api/employees/${employeeId}/worklist?page=${page}&pageSize=${pageSize}`, { signal })
+export function getWorklist(employeeId: number, page: number, signal?: AbortSignal, size = pageSize): Promise<WorklistItem[]> {
+  return staffRequest(`/api/employees/${employeeId}/worklist?page=${page}&pageSize=${size}`, { signal })
 }
 
 export function startProcess(processId: number): Promise<void> {
@@ -23,8 +23,8 @@ export function recordResult(processId: number, input: ResultInput): Promise<{ r
   return staffRequest(`/api/analysis-processes/${processId}/result`, { method: 'POST', body: input })
 }
 
-export function getPendingValidation(page: number, signal?: AbortSignal): Promise<PendingResultItem[]> {
-  return staffRequest(`/api/results/pending-validation?page=${page}&pageSize=${pageSize}`, { signal })
+export function getPendingValidation(page: number, signal?: AbortSignal, size = pageSize): Promise<PendingResultItem[]> {
+  return staffRequest(`/api/results/pending-validation?page=${page}&pageSize=${size}`, { signal })
 }
 
 export function validateResult(resultId: number): Promise<void> {

@@ -29,3 +29,20 @@ Fonts): teksti përdor stivën e fonteve të sistemit.
 
 Stafi hyn te `/staff/login` me email dhe fjalëkalim; pas hyrjes profili (roli, lejet) lexohet nga `GET /api/employees/me`, jo nga token-i. Faqet e reja të stafit shtohen si fëmijë të `StaffLayout` te `src/app/router.tsx` dhe lidhja e tyre te `staffNavItems` (`src/features/staff/nav.ts`).
 Përdorues demo (vetëm në Development me `Database:SeedDemoData=true`): `lab.demo@labflow.local` (Laborant) ose `tech1.demo@labflow.local` (Teknik), me fjalëkalimin `DemoDataSeeder.DemoPassword` (shih `LabFlow.Infrastructure/Shared/DemoDataSeeder.cs`).
+
+## Ekranet e stafit (M2)
+
+Të gjitha rrugët `/staff/*` kërkojnë hyrjen e stafit (`RequireStaff`); serveri i kontrollon rolet përsëri në çdo kërkesë.
+
+| Rruga | Kush e sheh |
+| --- | --- |
+| `/staff/login` | publike |
+| `/staff` | çdo rol (përmbledhje sipas rolit) |
+| `/staff/account` | çdo rol (ndryshimi i fjalëkalimit) |
+| `/staff/samples`, `/staff/samples/:id` | Laborant, Teknik, Administrator |
+| `/staff/samples/new` | Laborant, Teknik |
+| `/staff/worklist`, `/staff/validation` | Teknik |
+| `/staff/worklists` | Laborant, Administrator |
+| `/staff/employees`, `/staff/employees/new`, `/staff/employees/:id` | Administrator |
+
+Brenda faqes së mostrës veprimet shfaqen sipas rolit: pranimi (Laborant, Teknik), përfundimi dhe anulimi (Laborant), caktimi dhe anulimi i proceseve (Laborant, Administrator). Etiketa për printim është te `/staff/samples/:id/label`, jashtë layout-it.
