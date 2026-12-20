@@ -27,6 +27,8 @@ export interface RequestOptions {
   /** Sent as JSON. */
   body?: unknown
   signal?: AbortSignal
+  /** Sent as the Bearer token instead of the one from the token provider. */
+  token?: string
 }
 
 interface ProblemDetails {
@@ -42,7 +44,7 @@ interface ProblemDetails {
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = getToken()
+  const token = options.token ?? getToken()
   if (token) headers.Authorization = `Bearer ${token}`
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 

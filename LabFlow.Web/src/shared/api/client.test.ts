@@ -53,6 +53,15 @@ describe('apiRequest', () => {
     expect(sentHeaders(fetchMock).Authorization).toBe('Bearer abc.def.ghi')
   })
 
+  it('sends the token option instead of the provider token', async () => {
+    setTokenProvider(() => 'staff.token')
+    const fetchMock = respond(200, [])
+
+    await apiRequest('/api/portal/reports', { token: 'patient.token' })
+
+    expect(sentHeaders(fetchMock).Authorization).toBe('Bearer patient.token')
+  })
+
   it('handles 204 without a body', async () => {
     respond(204)
 
