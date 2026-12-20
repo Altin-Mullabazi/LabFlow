@@ -1,0 +1,114 @@
+/* Staff pages: login, shell with navigation, and the "no permission" page. Only theme variables and shared classes. */
+
+/* Login */
+.staff-login {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5) 0;
+}
+
+.staff-login-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+}
+
+.staff-login-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.staff-login-logo {
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--space-2);
+}
+
+.staff-kicker {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.staff-login-title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+  .staff-login {
+    padding: 0;
+  }
+
+  .staff-login-card {
+    padding: var(--space-5);
+  }
+}
+
+/* Shell */
+.staff-shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.staff-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.staff-user-name {
+  font-weight: var(--weight-semibold);
+}
+
+.staff-nav {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.staff-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.staff-nav a:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.staff-nav a.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+@media print {
+  .staff-shell-header,
+  .staff-nav {
+    display: none;
+  }
+}

@@ -1,0 +1,17 @@
+/** A link of the staff navigation. Without roles every staff member sees it; with roles only those roles. */
+export interface StaffNavItem {
+  to: string
+  label: string
+  roles?: string[]
+}
+
+/**
+ * The navigation of the staff pages, shown by StaffLayout in this order. Each module adds its own items here;
+ * StaffLayout does not change.
+ */
+export const staffNavItems: StaffNavItem[] = [{ to: '/staff', label: 'Ballina' }]
+
+/** The items a role may see; without a role only the items open to everyone. */
+export function navItemsFor(role: string | null, items: StaffNavItem[] = staffNavItems): StaffNavItem[] {
+  return items.filter((item) => !item.roles || (role !== null && item.roles.includes(role)))
+}

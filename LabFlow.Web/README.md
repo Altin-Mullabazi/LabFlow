@@ -24,3 +24,8 @@ Fonts): teksti përdor stivën e fonteve të sistemit.
 - **Rregullat:** kontrast ≥ 4.5:1, `:focus-visible` i dukshëm, `label` për çdo fushë, `role="alert"` për gabimet,
   `role="status"` për ngarkimin, statusi gjithmonë me tekst (jo vetëm me ngjyrë) dhe pa animacione nën
   `prefers-reduced-motion`.
+
+## Hyrja e stafit
+
+Stafi hyn te `/staff/login` me email dhe fjalëkalim; pas hyrjes profili (roli, lejet) lexohet nga `GET /api/employees/me`, jo nga token-i. Faqet e reja të stafit shtohen si fëmijë të `StaffLayout` te `src/app/router.tsx` dhe lidhja e tyre te `staffNavItems` (`src/features/staff/nav.ts`).
+Përdorues demo (vetëm në Development me `Database:SeedDemoData=true`): `lab.demo@labflow.local` (Laborant) ose `tech1.demo@labflow.local` (Teknik), me fjalëkalimin `DemoDataSeeder.DemoPassword` (shih `LabFlow.Infrastructure/Shared/DemoDataSeeder.cs`).

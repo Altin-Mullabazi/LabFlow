@@ -5,7 +5,10 @@ import { ReportsPage } from '../features/portal/pages/ReportsPage'
 import { RequestsPage } from '../features/portal/pages/RequestsPage'
 import { PortalShell } from '../features/portal/PortalShell'
 import { RequirePatient } from '../features/portal/RequirePatient'
+import { StaffLoginPage } from '../features/staff/pages/StaffLoginPage'
 import { StaffPage } from '../features/staff/pages/StaffPage'
+import { RequireStaff } from '../features/staff/RequireStaff'
+import { StaffLayout } from '../features/staff/StaffLayout'
 import { Layout } from '../shared/layout/Layout'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -30,7 +33,19 @@ export const router = createBrowserRouter([
           { path: 'requests', element: <RequestsPage /> },
         ],
       },
-      { path: 'staff', element: <StaffPage /> },
+      { path: 'staff/login', element: <StaffLoginPage /> },
+      {
+        path: 'staff',
+        element: (
+          <RequireStaff>
+            <StaffLayout />
+          </RequireStaff>
+        ),
+        children: [
+          { index: true, element: <StaffPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
