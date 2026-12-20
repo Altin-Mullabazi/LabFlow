@@ -485,3 +485,164 @@
 @media (max-width: 800px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .overview-charts { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .stats-grid, .overview-skeleton { grid-template-columns: 1fr; }.timeline-item { grid-template-columns: 1fr; gap: 0; }.timeline-item time { margin-bottom: var(--space-1); }.timeline-item .badge { margin-left: 0; }.history-column { display: none; } }
 @media print { .history-column { display: none !important; } }
+
+/* Filters (reports, history) */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.filter-bar .field {
+  flex: 1 1 180px;
+  max-width: 320px;
+}
+
+/* Analysis history */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.history-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.history-latest {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-latest-value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-change {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.history-chart {
+  margin: 0 0 var(--space-4);
+}
+
+.history-chart svg {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+}
+
+.history-band {
+  fill: var(--color-primary-soft);
+}
+
+.history-axis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.history-line {
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+
+.history-point {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+
+.history-tick {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.history-legend-band {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: var(--space-1);
+  vertical-align: middle;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-border);
+}
+
+/* Latest results on the overview */
+.latest-results-link {
+  margin-top: var(--space-3);
+  font-weight: var(--weight-semibold);
+}
+
+/* Session warning */
+.session-warning {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+
+.session-warning p[aria-hidden='true'] {
+  flex: 1 1 260px;
+}
+
+/* Report detail: print button and reading help */
+.report-print {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.report-help {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.report-help summary {
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.report-help ul {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .filter-bar .field {
+    max-width: none;
+  }
+
+  .report-print {
+    align-items: stretch;
+  }
+}
+
+@media print {
+  .report-help,
+  .session-warning,
+  #print-hint {
+    display: none !important;
+  }
+}

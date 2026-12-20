@@ -78,3 +78,8 @@ export function groupActivities(activities: Activity[]): ActivityGroup[] {
   }
   return [...groups.entries()].map(([month, entries]) => ({ month, entries }))
 }
+
+/** The newest issued report, or undefined when there is none. */
+export function newestIssued(reports: ReportSummary[]): ReportSummary | undefined {
+  return [...reports].filter((r) => r.status === 'Issued').sort((a, b) => safeTime(b.issuedAt) - safeTime(a.issuedAt))[0]
+}

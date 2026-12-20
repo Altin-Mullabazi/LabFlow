@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../../shared/api/client'
 import { Alert, EmptyState, LoadingRows } from '../../../shared/feedback'
 import { RefreshIcon } from '../../../shared/icons'
 import { usePageTitle } from '../../../shared/usePageTitle'
 import { formatDateTime, getMyReports } from '../api'
+import { emptyReportFilter, filterReports, isFiltered, reportYears, type ReportFilter, type ReportOrder } from '../reportFilters'
 import { clearSession, expiredState, getToken } from '../session'
 import type { ReportSummary } from '../types'
 import '../portal.css'
@@ -17,6 +18,11 @@ export function ReportsPage() {
   const navigate = useNavigate()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [filter, setFilter] = useState<ReportFilter>(emptyReportFilter)
+  const all = state.kind === 'ready' ? state.reports : null
+  const years = useMemo(() => (all ? reportYears(all) : []), [all])
+  const shown = useMemo(() => (all ? filterReports(all, filter) : []), [all, filter])
+  const update = (change: Partial<ReportFilter>) => setFilter((current) => ({ ...current, ...change }))
 
   useEffect(() => {
     const token = getToken()
@@ -69,16 +75,60 @@ export function ReportsPage() {
 
       {state.kind === 'ready' && state.reports.length === 0 && (
         <EmptyState title="Nuk keni raporte të gatshme.">
-          <p>Kur laboratori ta lëshojë raportin, do të merrni SMS dhe do ta shihni këtu.</p>
+          <p>Raporti shfaqet këtu pasi laboratori ta lëshojë; do të merrni SMS.</p>
           <Link to="/portal/requests">Shiko analizat e mia</Link>
         </EmptyState>
       )}
 
       {state.kind === 'ready' && state.reports.length > 0 && (
         <>
-          <p className="list-summary">
-            {state.reports.length} raporte · i fundit më {formatDateTime(state.reports[0]?.issuedAt ?? null)}
+          <div className="filter-bar">
+            <div className="field">
+              <label htmlFor="report-search">Kërko sipas numrit të raportit</label>
+              <input
+                id="report-search"
+                className="input"
+                type="search"
+                placeholder="p.sh. RPT-2026"
+                value={filter.query}
+                onChange={(e) => update({ query: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="report-year">Viti</label>
+              <select id="report-year" className="input" value={filter.year} onChange={(e) => update({ year: e.target.value })}>
+                <option value="">Të gjitha vitet</option>
+                {years.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="report-order">Rendit</label>
+              <select
+                id="report-order"
+                className="input"
+                value={filter.order}
+                onChange={(e) => update({ order: e.target.value as ReportOrder })}
+              >
+                <option value="newest">Më i fundit</option>
+                <option value="oldest">Më i vjetri</option>
+              </select>
+            </div>
+            {isFiltered(filter) && (
+              <button type="button" className="btn btn-ghost" onClick={() => setFilter(emptyReportFilter)}>
+                Pastro filtrat
+              </button>
+            )}
+          </div>
+          <p className="list-summary" role="status">
+            U shfaqën {shown.length} nga {state.reports.length} raporte
           </p>
+          {shown.length === 0 ? (
+            <EmptyState title="Asnjë raport nuk përputhet me kërkimin." />
+          ) : (
           <div className="table-wrap table-cards-wrap">
           <table className="table table-cards">
             <thead>
@@ -91,7 +141,7 @@ export function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {state.reports.map((report) => (
+              {shown.map((report) => (
                 <tr key={report.reportId}>
                   <td data-label="Numri i raportit" className="report-number">
                     {report.reportNumber}
@@ -107,6 +157,7 @@ export function ReportsPage() {
             </tbody>
           </table>
           </div>
+          )}
         </>
       )}
     </section>

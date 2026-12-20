@@ -77,7 +77,7 @@ export function RequestsPage() {
 
       {state.kind === 'ready' && state.requests.length === 0 && (
         <EmptyState title="Nuk keni kërkesa për analiza.">
-          <p>Kërkesat që regjistron laboratori për ju do të shfaqen këtu.</p>
+          <p>Kërkesat shfaqen pasi regjistrohen në laborator.</p>
         </EmptyState>
       )}
 

@@ -7,6 +7,7 @@ import { formatDateTime, getMyReports, getMyRequests } from '../api'
 import { clearSession, expiredState, getToken } from '../session'
 import type { PortalRequestSummary, ReportSummary } from '../types'
 import { ActivityTimeline } from '../overview/ActivityTimeline'
+import { LatestResultsCard } from '../overview/LatestResultsCard'
 import { MonthlyChart } from '../overview/MonthlyChart'
 import { StatTile } from '../overview/StatTile'
 import { StatusBar } from '../overview/StatusBar'
@@ -54,6 +55,7 @@ export function OverviewPage() {
         <StatTile label="ANALIZA NË PROCESIM" value={data.stats.processing} note={`${data.stats.waiting} në pritje, ${data.stats.inProgress} në procesim`} />
         <StatTile label="ANALIZA TË PËRFUNDUARA" value={data.stats.completed} note={`${data.stats.completedPercent}% e analizave jo të anuluara`} />
       </div>
+      <LatestResultsCard reports={state.kind === 'ready' ? state.reports : []} />
       <div className="overview-charts"><StatusBar counts={data.stats.statusCounts} /><MonthlyChart buckets={data.months} /></div>
       <ActivityTimeline groups={data.groups} visible={visible} hasMore={data.groups.flatMap((group) => group.entries).length > visible} onMore={() => setVisible((count) => count + 10)} />
       <section className="card overview-section recent-reports" aria-labelledby="recent-reports-title"><div className="card-header"><h2 id="recent-reports-title" className="card-title">Raportet e fundit</h2><Link to="/portal/reports">Të gjitha raportet</Link></div>{data.stats.recentReports.length === 0 ? <p className="muted">Nuk ka raporte të lëshuara.</p> : <div className="table-wrap"><table className="table"><thead><tr><th>Raporti</th><th>Data e lëshimit</th><th><span className="visually-hidden">Veprim</span></th></tr></thead><tbody>{data.stats.recentReports.map((report) => <tr key={report.reportId}><td className="report-number">{report.reportNumber}</td><td>{formatDateTime(report.issuedAt)}</td><td className="actions"><Link to={`/portal/reports/${report.reportId}`}>Shiko</Link></td></tr>)}</tbody></table></div>}</section>

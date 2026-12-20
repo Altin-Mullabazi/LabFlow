@@ -37,6 +37,7 @@ describe('PortalShell', () => {
       ['Përmbledhje', '/portal'],
       ['Raportet e mia', '/portal/reports'],
       ['Analizat e mia', '/portal/requests'],
+      ['Historiku i analizave', '/portal/history'],
     ])
     expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Analizat e mia')
     expect(m.container.textContent).toContain('requests page')

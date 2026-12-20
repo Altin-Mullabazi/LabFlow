@@ -50,9 +50,11 @@ Brenda faqes së mostrës veprimet shfaqen sipas rolit: pranimi (Laborant, Tekni
 Rrugët e pacientit janë:
 
 - `/portal/login` — hyrje me numër personal dhe kod SMS.
-- `/portal` — përmbledhje e mbrojtur me statistika nga kërkesat dhe raportet.
-- `/portal/reports` dhe `/portal/reports/:id` — raportet dhe detaji laboratorik me historik numerik kur të dhënat ekzistojnë.
+- `/portal` — përmbledhje e mbrojtur me statistika nga kërkesat dhe raportet, dhe kartën "Rezultatet e fundit" të raportit më të ri.
+- `/portal/reports` dhe `/portal/reports/:id` — raportet dhe detaji laboratorik me historik numerik kur të dhënat ekzistojnë; kërkim sipas numrit, filtër sipas vitit dhe renditje.
 - `/portal/requests` — kërkesat, ecuria dhe filtrat.
+- `/portal/history` — historiku i analizave: rezultatet e deri 20 raporteve më të reja të grupuara sipas analizës, me vlerën e fundit, ndryshimin numerik, grafik me intervalin normal dhe tabelën e vlerave. Pa interpretim mjekësor.
+- Në dy minutat e fundit të sesionit portali shfaq paralajmërimin "Sesioni skadon për mm:ss" (pa rinovim token-i).
 
 Përmbledhja llogarit në klient numrin e raporteve të lëshuara, kërkesat e hapura, analizat në procesim/përfunduara, shpërndarjen e statuseve, gjashtë muajt e fundit dhe aktivitetin e fundit, vetëm nga endpointet ekzistuese të portalit. Nuk shfaqen ose hamendësohen të dhëna profili të pacientit.
 

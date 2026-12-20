@@ -93,10 +93,15 @@ export function ReportDetailPage() {
               </h1>
               <p className="muted">Data e lëshimit: {formatDateTime(state.report.issuedAt)}</p>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-              <PrintIcon />
-              Printo
-            </button>
+            <div className="report-print">
+              <button type="button" className="btn btn-primary" onClick={() => window.print()} aria-describedby="print-hint">
+                <PrintIcon />
+                Printo / Ruaj si PDF
+              </button>
+              <p id="print-hint" className="field-hint no-print">
+                Zgjidh “Ruaj si PDF” te dialogu i printimit
+              </p>
+            </div>
           </header>
           <div className="table-wrap table-cards-wrap report-table-wrap">
             <table className="table table-cards report-table">
@@ -130,6 +135,16 @@ export function ReportDetailPage() {
             </table>
           </div>
           <p className="report-note">Rezultatet duhet të interpretohen nga mjeku juaj.</p>
+          <details className="report-help no-print">
+            <summary>Si ta lexoj raportin</summary>
+            <ul>
+              <li>Vlera është rezultati i matjes; njësia tregon si matet.</li>
+              <li>
+                Intervali normal është referenca e laboratorit dhe mund të ndryshojë sipas moshës, gjinisë ose metodës.
+              </li>
+              <li>Vetëm mjeku e interpreton rezultatin.</li>
+            </ul>
+          </details>
           <p className="print-only report-footer">Raport i gjeneruar nga LabFlow</p>
         </article>
       )}

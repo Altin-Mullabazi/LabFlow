@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { PortalPage } from '../features/portal/pages/PortalPage'
+import { HistoryPage } from '../features/portal/pages/HistoryPage'
 import { OverviewPage } from '../features/portal/pages/OverviewPage'
 import { ReportDetailPage } from '../features/portal/pages/ReportDetailPage'
 import { ReportsPage } from '../features/portal/pages/ReportsPage'
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
           { path: 'reports', element: <ReportsPage /> },
           { path: 'reports/:id', element: <ReportDetailPage /> },
           { path: 'requests', element: <RequestsPage /> },
+          { path: 'history', element: <HistoryPage /> },
         ],
       },
       { path: 'staff/login', element: <StaffLoginPage /> },
