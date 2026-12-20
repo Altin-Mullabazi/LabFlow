@@ -7,6 +7,7 @@ import { RequestsPage } from './RequestsPage'
 let m: Mounted
 const routes = [
   { path: '/portal', element: <Where /> },
+  { path: '/portal/login', element: <Where /> },
   { path: '/portal/requests', element: <RequestsPage /> },
 ]
 
@@ -153,18 +154,18 @@ describe('RequestsPage', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/portal/requests')
   })
 
-  it('clears the session and redirects to /portal as expired on 401', async () => {
+  it('clears the session and redirects to /portal/login as expired on 401', async () => {
     stubFetch(new Response(null, { status: 401 }))
     await renderRoutes(m, routes, '/portal/requests')
-    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal expired'))
+    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal/login expired'))
     expect(getToken()).toBeNull()
   })
 
-  it('redirects to /portal without a token, without calling the API', async () => {
+  it('redirects to /portal/login without a token, without calling the API', async () => {
     clearSession()
     const fetchMock = stubFetch()
     await renderRoutes(m, routes, '/portal/requests')
-    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal expired'))
+    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal/login expired'))
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

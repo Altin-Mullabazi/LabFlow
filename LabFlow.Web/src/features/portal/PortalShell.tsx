@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { LogoutIcon } from '../../shared/icons'
+import { SessionWarning } from './SessionWarning'
 import { clearSession } from './session'
 import './portal.css'
 
@@ -9,7 +10,7 @@ export function PortalShell() {
 
   function logOut() {
     clearSession()
-    navigate('/portal', { replace: true })
+    navigate('/portal/login', { replace: true })
   }
 
   return (
@@ -22,9 +23,14 @@ export function PortalShell() {
         </button>
       </div>
       <nav className="portal-tabs" aria-label="Portali i pacientit">
+        <NavLink to="/portal" end>
+          Përmbledhje
+        </NavLink>
         <NavLink to="/portal/reports">Raportet e mia</NavLink>
         <NavLink to="/portal/requests">Analizat e mia</NavLink>
+        <NavLink to="/portal/history">Historiku i analizave</NavLink>
       </nav>
+      <SessionWarning onLogOut={logOut} />
       <Outlet />
     </div>
   )

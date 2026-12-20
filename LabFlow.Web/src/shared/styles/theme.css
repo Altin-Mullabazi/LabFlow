@@ -3,28 +3,28 @@
  * and checks the contrast). Imported by main.tsx before index.css.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --color-primary: #0f766e;
-  --color-primary-hover: #115e59;
-  --color-primary-soft: #ccfbf1;
+  --color-primary: #0b5cad;
+  --color-primary-hover: #084a8d;
+  --color-primary-soft: #e8f1fb;
   --color-on-primary: #ffffff;
-  --color-accent: #0369a1;
-  --color-bg: #f4f7f9;
+  --color-accent: #0b5cad;
+  --color-bg: #f4f6f9;
   --color-surface: #ffffff;
-  --color-border: #d8e1e8;
-  --color-text: #12212f;
-  --color-text-muted: #52606d;
-  --color-success: #166534;
-  --color-success-soft: #dcfce7;
-  --color-warning: #92400e;
-  --color-warning-soft: #fef3c7;
-  --color-info: #075985;
-  --color-info-soft: #e0f2fe;
-  --color-danger: #991b1b;
-  --color-danger-soft: #fee2e2;
-  --color-neutral: #374151;
-  --color-neutral-soft: #e5e7eb;
+  --color-border: #d5dde6;
+  --color-text: #17212b;
+  --color-text-muted: #566474;
+  --color-success: #1b6e3c;
+  --color-success-soft: #e5f4ea;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fdf3da;
+  --color-info: #0b5cad;
+  --color-info-soft: #e8f1fb;
+  --color-danger: #a3262a;
+  --color-danger-soft: #fbe9ea;
+  --color-neutral: #4b5866;
+  --color-neutral-soft: #edf0f4;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -35,12 +35,12 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 4px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
 
-  --shadow-sm: 0 1px 2px rgb(18 33 47 / 0.06), 0 1px 3px rgb(18 33 47 / 0.08);
-  --shadow-md: 0 4px 12px rgb(18 33 47 / 0.08), 0 2px 4px rgb(18 33 47 / 0.06);
+  --shadow-sm: 0 1px 0 rgb(0 0 0 / 0.04);
+  --shadow-md: 0 1px 0 rgb(0 0 0 / 0.04);
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
@@ -54,38 +54,9 @@
   --weight-semibold: 600;
   --weight-bold: 700;
 
-  --content-width: 1080px;
+  --content-width: 1120px;
   --header-height: 64px;
   --transition: 150ms ease;
-}
-
-/* Dark theme on screens only: print always uses the light values above. */
-@media screen and (prefers-color-scheme: dark) {
-  :root {
-    --color-primary: #2dd4bf;
-    --color-primary-hover: #5eead4;
-    --color-primary-soft: #134e4a;
-    --color-on-primary: #04211e;
-    --color-accent: #7dd3fc;
-    --color-bg: #0b1720;
-    --color-surface: #12212f;
-    --color-border: #2a3b4c;
-    --color-text: #e6edf3;
-    --color-text-muted: #a3b3c2;
-    --color-success: #86efac;
-    --color-success-soft: #14321f;
-    --color-warning: #fcd34d;
-    --color-warning-soft: #3a2a0a;
-    --color-info: #7dd3fc;
-    --color-info-soft: #0c2a3d;
-    --color-danger: #fca5a5;
-    --color-danger-soft: #3b1414;
-    --color-neutral: #d1d5db;
-    --color-neutral-soft: #2b3440;
-
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
-  }
 }
 
 @media print {

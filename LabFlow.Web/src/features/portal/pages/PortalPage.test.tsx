@@ -17,8 +17,8 @@ import { PortalPage } from './PortalPage'
 
 let m: Mounted
 const routes = [
-  { path: '/portal', element: <PortalPage /> },
-  { path: '/portal/reports', element: <Where /> },
+  { path: '/portal/login', element: <PortalPage /> },
+  { path: '/portal', element: <Where /> },
 ]
 const neutral = 'Nëse numri është i regjistruar dhe telefoni i verifikuar, do të merrni një kod me SMS.'
 
@@ -48,7 +48,7 @@ async function submitCode(value = '123456') {
 describe('PortalPage', () => {
   it('shows the neutral message and step 2 after 202, with the trimmed number sent', async () => {
     const fetchMock = stubFetch(new Response(null, { status: 202 }))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
 
@@ -69,19 +69,19 @@ describe('PortalPage', () => {
       new Response(null, { status: 202 }),
       json(200, { accessToken: 'patient.tok', expiresAtUtc: inFifteenMinutes() }),
     )
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
     await submitCode(' 123456 ')
 
-    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal/reports'))
+    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal'))
     expect(getToken()).toBe('patient.tok')
     expect(fetchMock.mock.calls[1][1]?.body).toBe('{"personalNumber":"1234567890","code":"123456"}')
   })
 
   it('shows the invalid code message on 403', async () => {
     stubFetch(new Response(null, { status: 202 }), new Response(null, { status: 403 }))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
     await submitCode()
@@ -92,7 +92,7 @@ describe('PortalPage', () => {
 
   it('shows the rate limit message on 429 with an empty body', async () => {
     stubFetch(new Response(null, { status: 429 }))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
 
@@ -102,7 +102,7 @@ describe('PortalPage', () => {
 
   it('shows the server error message on other failures', async () => {
     stubFetch(() => Promise.reject(new TypeError('Failed to fetch')))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
 
@@ -112,7 +112,7 @@ describe('PortalPage', () => {
   it('disables the button while the request runs', async () => {
     let release!: (r: Response) => void
     stubFetch(() => new Promise<Response>((resolve) => (release = resolve)))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
 
     await submitNumber()
     expect(button(m.container, 'Duke dërguar').disabled).toBe(true)
@@ -124,7 +124,7 @@ describe('PortalPage', () => {
   it('keeps resend disabled for 60 s with a countdown, and goes back to step 1', async () => {
     vi.useFakeTimers()
     stubFetch(new Response(null, { status: 202 }), new Response(null, { status: 202 }))
-    await renderRoutes(m, routes, '/portal')
+    await renderRoutes(m, routes, '/portal/login')
     await submitNumber()
 
     const resend = () => button(m.container, 'Dërgo përsëri kodin')
@@ -146,9 +146,9 @@ describe('PortalPage', () => {
     expect(input('personal-number').value).toBe('1234567890')
   })
 
-  it('redirects to the reports when a session exists', async () => {
+  it('redirects to the overview when a session exists', async () => {
     saveSession('tok', inFifteenMinutes())
-    await renderRoutes(m, routes, '/portal')
-    expect(m.container.textContent).toBe('/portal/reports')
+    await renderRoutes(m, routes, '/portal/login')
+    expect(m.container.textContent).toBe('/portal')
   })
 })

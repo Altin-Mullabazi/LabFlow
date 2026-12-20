@@ -7,6 +7,7 @@ import { mount, renderRoutes, unmount, Where, type Mounted } from './testUtils'
 let m: Mounted
 const routes = [
   { path: '/portal', element: <Where /> },
+  { path: '/portal/login', element: <Where /> },
   {
     path: '/portal/reports',
     element: (
@@ -28,9 +29,9 @@ afterEach(() => {
 })
 
 describe('RequirePatient', () => {
-  it('redirects to /portal without a session', async () => {
+  it('redirects to /portal/login without a session', async () => {
     await renderRoutes(m, routes, '/portal/reports')
-    expect(m.container.textContent).toBe('/portal')
+    expect(m.container.textContent).toBe('/portal/login')
   })
 
   it('shows the page with a session and logs out when the token expires', async () => {
@@ -41,7 +42,7 @@ describe('RequirePatient', () => {
     expect(m.container.textContent).toBe('secret')
 
     await act(async () => vi.advanceTimersByTime(60_000))
-    expect(m.container.textContent).toBe('/portal expired')
+    expect(m.container.textContent).toBe('/portal/login expired')
     expect(getToken()).toBeNull()
   })
 })

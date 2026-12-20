@@ -1,15 +1,13 @@
 # LabFlow.Web
 
-Fronti React i LabFlow (Vite, TypeScript). Si niset dhe si ndahen përgjegjësitë: shih `README.md` në rrënjë të repos,
-seksioni "Fronti (LabFlow.Web)".
+Frontend React për portalin e laboratorit mjekësor LabFlow (Vite, TypeScript).
 
 ## Dizajni
 
-Pamja ndërtohet vetëm me CSS të thjeshtë dhe SVG inline, pa paketa, fonte ose burime të jashtme (pa CDN, pa Google
-Fonts): teksti përdor stivën e fonteve të sistemit.
+Ndërfaqja është vetëm e çelët dhe klinike: `theme.css` përmban paletën e vetme të verifikuar me kontrast, me sipërfaqe të bardha, kufij të hollë dhe blu klinike `#0b5cad`. Nuk përdoren fonte, CDN, paketa UI ose tema të errëta. Komponentët bazë, gjendjet e ngarkimit, tabelat mobile dhe fokusimi i dukshëm janë te `src/shared/styles/`.
 
-- **Variablat** janë te `src/shared/styles/theme.css`: ngjyrat (`--color-*`, me temën e errët te
-  `prefers-color-scheme: dark`), hapësirat `--space-1`…`--space-8`, rrezet `--radius-*`, hijet `--shadow-*`, madhësitë
+- **Variablat** janë te `src/shared/styles/theme.css`: ngjyrat (`--color-*`),
+  hapësirat `--space-1`…`--space-8`, rrezet `--radius-*`, hijet `--shadow-*`, madhësitë
   e fontit `--text-*` dhe gjerësia e faqes `--content-width`. Ngjyrat kanë një burim të vetëm, `palette.ts`; testi
   `palette.test.ts` kontrollon që `theme.css` ka të njëjtat vlera dhe që çdo çift tekst/sfond ka kontrast ≥ 4.5:1.
   Kur ndryshon një ngjyrë, ndryshoje në të dy skedarët.
@@ -46,3 +44,20 @@ Të gjitha rrugët `/staff/*` kërkojnë hyrjen e stafit (`RequireStaff`); serve
 | `/staff/employees`, `/staff/employees/new`, `/staff/employees/:id` | Administrator |
 
 Brenda faqes së mostrës veprimet shfaqen sipas rolit: pranimi (Laborant, Teknik), përfundimi dhe anulimi (Laborant), caktimi dhe anulimi i proceseve (Laborant, Administrator). Etiketa për printim është te `/staff/samples/:id/label`, jashtë layout-it.
+
+## Portali i pacientit
+
+Rrugët e pacientit janë:
+
+- `/portal/login` — hyrje me numër personal dhe kod SMS.
+- `/portal` — përmbledhje e mbrojtur me statistika nga kërkesat dhe raportet, dhe kartën "Rezultatet e fundit" të raportit më të ri.
+- `/portal/reports` dhe `/portal/reports/:id` — raportet dhe detaji laboratorik me historik numerik kur të dhënat ekzistojnë; kërkim sipas numrit, filtër sipas vitit dhe renditje.
+- `/portal/requests` — kërkesat, ecuria dhe filtrat.
+- `/portal/history` — historiku i analizave: rezultatet e deri 20 raporteve më të reja të grupuara sipas analizës, me vlerën e fundit, ndryshimin numerik, grafik me intervalin normal dhe tabelën e vlerave. Pa interpretim mjekësor.
+- Në dy minutat e fundit të sesionit portali shfaq paralajmërimin "Sesioni skadon për mm:ss" (pa rinovim token-i).
+
+Përmbledhja llogarit në klient numrin e raporteve të lëshuara, kërkesat e hapura, analizat në procesim/përfunduara, shpërndarjen e statuseve, gjashtë muajt e fundit dhe aktivitetin e fundit, vetëm nga endpointet ekzistuese të portalit. Nuk shfaqen ose hamendësohen të dhëna profili të pacientit.
+
+## Verifikimi
+
+Nga `LabFlow.Web` ekzekutoni `npm.cmd run lint`, `npm.cmd test` dhe `npm.cmd run build`.

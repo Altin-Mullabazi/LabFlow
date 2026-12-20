@@ -26,7 +26,7 @@ export function RequestsPage() {
   useEffect(() => {
     const token = getToken()
     if (!token) {
-      navigate('/portal', { replace: true, state: expiredState })
+      navigate('/portal/login', { replace: true, state: expiredState })
       return
     }
     const controller = new AbortController()
@@ -36,7 +36,7 @@ export function RequestsPage() {
         if (controller.signal.aborted) return
         if (e instanceof ApiError && e.status === 401) {
           clearSession()
-          navigate('/portal', { replace: true, state: expiredState })
+          navigate('/portal/login', { replace: true, state: expiredState })
           return
         }
         setState({ kind: 'error' })
@@ -77,7 +77,7 @@ export function RequestsPage() {
 
       {state.kind === 'ready' && state.requests.length === 0 && (
         <EmptyState title="Nuk keni kërkesa për analiza.">
-          <p>Kërkesat që regjistron laboratori për ju do të shfaqen këtu.</p>
+          <p>Kërkesat shfaqen pasi regjistrohen në laborator.</p>
         </EmptyState>
       )}
 

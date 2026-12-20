@@ -29,7 +29,7 @@ export function Layout() {
         <div className="site-header-inner">
           <Link to="/" className="brand" onClick={close}>
             <LogoMark className="brand-mark" />
-            <span>LabFlow</span>
+            <span className="brand-text"><span>LabFlow</span><small>Portali i laboratorit</small></span>
           </Link>
           <button
             type="button"
@@ -45,10 +45,10 @@ export function Layout() {
             <NavLink to="/" end onClick={close}>
               Kryefaqja
             </NavLink>
-            <NavLink to="/portal" onClick={close}>
+            <NavLink to="/portal" className="patient-nav-link" onClick={close}>
               Portali i pacientit
             </NavLink>
-            <NavLink to="/staff" onClick={close}>
+            <NavLink to="/staff" className="staff-nav-link" onClick={close}>
               Stafi
             </NavLink>
           </nav>
