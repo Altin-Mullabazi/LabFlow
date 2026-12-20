@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.LabProcessing;
 using LabFlow.Infrastructure.PatientPortal;
+using LabFlow.Infrastructure.PatientPortal.Sms;
 using LabFlow.Infrastructure.Shared;
 using LabFlow.Infrastructure.Shared.Identity;
 
@@ -36,6 +37,7 @@ public static class CompositionRoot
         services.AddLabProcessingInfrastructure();
         services.AddPatientPortalApplication();
         services.AddPatientPortalInfrastructure();
+        services.AddSmsSender(configuration);
 
         // Patient Portal: the sample-to-request window from configuration replaces the default (one registration).
         services.Replace(ServiceDescriptor.Singleton(new RequestMatchOptions

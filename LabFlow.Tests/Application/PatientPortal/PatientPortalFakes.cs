@@ -284,3 +284,26 @@ internal static class TestRequests
     public static Dictionary<int, ProgressInfo> Validated(params int[] requestedAnalysisIds) =>
         requestedAnalysisIds.ToDictionary(id => id, _ => new ProgressInfo(AnalysisProgress.ResultValidated, ValidatedAt));
 }
+
+/// <summary>Records every SMS. <see cref="OnSend"/> can make a send block or fail.</summary>
+internal sealed class FakeSmsSender : ISmsSender
+{
+    private readonly List<(PhoneNumber To, string Message)> _sent = [];
+
+    public Func<PhoneNumber, string, Task>? OnSend { get; set; }
+
+    public IReadOnlyList<(PhoneNumber To, string Message)> Sent
+    {
+        get { lock (_sent) return _sent.ToList(); }
+    }
+
+    public async Task Send(PhoneNumber to, string message)
+    {
+        if (OnSend is not null)
+        {
+            await OnSend(to, message);
+        }
+
+        lock (_sent) _sent.Add((to, message));
+    }
+}
