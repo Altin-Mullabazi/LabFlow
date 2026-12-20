@@ -34,6 +34,9 @@ internal sealed class LabFlowApiHost : IAsyncDisposable
 {
     public const string Password = "Correct-Pass-1";
 
+    /// <summary>The signing key of the host's staff and patient tokens.</summary>
+    public const string JwtKey = "test-only-signing-key-0123456789-abcdefghij";
+
     private readonly PostgreSqlFixture _db;
     private readonly WebApplication _app;
 
@@ -53,7 +56,7 @@ internal sealed class LabFlowApiHost : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:LabFlow"] = db.ConnectionString,
-            ["Jwt:Key"] = "test-only-signing-key-0123456789-abcdefghij"
+            ["Jwt:Key"] = JwtKey
         });
         builder.Services.AddControllers().AddApplicationPart(typeof(SamplesController).Assembly);
         builder.Services.AddProblemDetails();
