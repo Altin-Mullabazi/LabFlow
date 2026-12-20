@@ -119,6 +119,22 @@ curl -X POST http://localhost:5025/api/staff/auth/login -H "Content-Type: applic
 
 Rivendosja e databazës: `docker compose down -v`, pastaj `docker compose up -d` dhe `dotnet run` përsëri.
 
+### Fronti (LabFlow.Web)
+
+Fronti React (Vite, TypeScript) ndodhet te `LabFlow.Web` dhe flet me `LabFlow.Api` vetëm me HTTP. Kërkon Node 20.19+
+ose 22+. Gjatë zhvillimit Vite i përcjell `/api` dhe `/health` te `http://localhost:5025`, prandaj API-ja nuk ka nevojë
+për CORS. Nise API-n me profilin `http`, jo `https`: me profilin `https`, `UseHttpsRedirection` i ridrejton kërkesat e
+proxy-t te porti https.
+
+```bash
+dotnet run --project LabFlow.Api --launch-profile http
+cd LabFlow.Web
+npm install
+npm run dev      # http://localhost:5173
+```
+
+Skriptet e tjera: `npm run lint` (oxlint), `npm run test` (vitest, jsdom) dhe `npm run build` (në `LabFlow.Web/dist`).
+
 ### Testet
 
 ```bash
@@ -141,6 +157,6 @@ Dokumentet autoritare ndodhen në `docs/`:
 
 | Anëtari | Moduli | Përgjegjësitë |
 |---|---|---|
-| Altin Mullabazi | M1 Patient Portal | të gjitha paketat `PatientPortal` në katër projektet; `Application.Shared` (ndërfaqet), `InProcessEventPublisher`, `SystemClock`, `AuditLog`, `Api.Middleware`, `Program.cs`, testet e arkitekturës, README |
-| Çelik Salihu | M2 Lab Processing | të gjitha paketat `LabProcessing` në katër projektet; `Domain.Shared`, `LabFlowDbContext`, `EfUnitOfWork`, `Api.Security`, `StaffAuthService`, `docker-compose` |
-| Të dy | — | skeleti i përbashkët, modeli konceptual, SAD, DDD |
+| Altin Mullabazi | M1 Patient Portal | të gjitha paketat `PatientPortal` në katër projektet; `Application.Shared` (ndërfaqet), `InProcessEventPublisher`, `SystemClock`, `AuditLog`, `Api.Middleware`, `Program.cs`, testet e arkitekturës, README; `LabFlow.Web/src/features/portal` |
+| Çelik Salihu | M2 Lab Processing | të gjitha paketat `LabProcessing` në katër projektet; `Domain.Shared`, `LabFlowDbContext`, `EfUnitOfWork`, `Api.Security`, `StaffAuthService`, `docker-compose`; `LabFlow.Web/src/features/staff` |
+| Të dy | — | skeleti i përbashkët, modeli konceptual, SAD, DDD; `LabFlow.Web/src/shared` dhe `LabFlow.Web/src/app` |
