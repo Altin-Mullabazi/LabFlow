@@ -19,7 +19,7 @@ namespace LabFlow.Tests.Integration.Shared;
 
 /// <summary>
 /// DatabaseInitializer on PostgreSQL. Each test uses a database of its own on the shared container, which does not
-/// exist yet (EnsureCreated creates it), so every test starts from an empty database.
+/// exist yet (the migrations create it), so every test starts from an empty database.
 /// </summary>
 [Collection(PostgreSqlCollection.Name)]
 public class DatabaseInitializerTests

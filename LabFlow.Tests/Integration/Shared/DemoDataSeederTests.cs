@@ -28,7 +28,7 @@ namespace LabFlow.Tests.Integration.Shared;
 
 /// <summary>
 /// DemoDataSeeder through DatabaseInitializer, on the real composition root and PostgreSQL. Each test uses a database
-/// of its own, which EnsureCreated creates, so every test starts from an empty database. SMS is faked.
+/// of its own, which the migrations create, so every test starts from an empty database. SMS is faked.
 /// </summary>
 [Collection(PostgreSqlCollection.Name)]
 public class DemoDataSeederTests

@@ -54,7 +54,22 @@ docker compose down       # e ndal, të dhënat mbeten në volumin labflow-db-da
 docker compose down -v    # e ndal dhe e fshin volumin: databaza rikrijohet nga e para te nisja tjetër
 ```
 
-Skema krijohet me `EnsureCreated` në Fazën A; migrimet nuk përdoren ende.
+Skema krijohet dhe përditësohet me migrimet e EF Core (Faza B, DDD 0.8.1), te
+`LabFlow.Infrastructure/Shared/Migrations`. Kush ka një databazë të krijuar para migrimeve (me `EnsureCreated`) bën
+`docker compose down -v` dhe `docker compose up -d`: aplikacioni nuk niset mbi një databazë pa historik migrimesh.
+
+#### Ndryshimet e skemës
+
+Mjeti `dotnet-ef` është te `.config/dotnet-tools.json` (`dotnet tool restore`). Procedura e DDD 0.8.1:
+
+1. `git pull --rebase` para çdo ndryshimi të skemës.
+2. Ndrysho entitetin ose konfigurimin e tij.
+3. `dotnet ef migrations add <Moduli>_<Çfarë> --project LabFlow.Infrastructure --output-dir Shared/Migrations`
+4. Provo lokalisht (`dotnet ef database update --project LabFlow.Infrastructure` ose nisja e API-së).
+5. Një commit i vetëm me modelin dhe migrimin bashkë.
+6. Vetëm një migrim në ajër njëkohësisht: prit derisa i yti të jetë në `master` para se të nisësh tjetrin.
+7. Konflikt te `LabFlowDbContextModelSnapshot.cs`: `dotnet ef migrations remove`, `git pull --rebase`, rigjenero.
+8. Kurrë mos ndrysho një migrim që është në `master`; për korrigjim shto një migrim të ri.
 
 ### Sekretet (user-secrets)
 
@@ -97,10 +112,10 @@ dotnet run --project LabFlow.Api   # http://localhost:5025/health
 ### Nisja nga zero
 
 Hapat për një databazë të re me administratorin e parë. Profilet `http` dhe `https` te
-`LabFlow.Api/Properties/launchSettings.json` vendosin `Database__InitializeOnStartup=true`: në nisje krijohet skema
-(`EnsureCreated`) dhe administratori nga `Admin:Email` dhe `Admin:Password` (opsionale: `Admin:PersonalNumber`,
+`LabFlow.Api/Properties/launchSettings.json` vendosin `Database__InitializeOnStartup=true`: në nisje zbatohen
+migrimet (databaza krijohet nëse mungon) dhe krijohet administratori nga `Admin:Email` dhe `Admin:Password` (opsionale: `Admin:PersonalNumber`,
 parazgjedhur `ADMIN-0001`, dhe `Admin:FullName`, parazgjedhur `Administrator`). Nëse njëra nga dy vlerat mungon,
-krijohet vetëm skema. Një databazë ekzistuese nuk ndryshohet: skema e re kërkon databazë të re.
+krijohet vetëm skema. Në një databazë ekzistuese zbatohen vetëm migrimet e reja; të dhënat mbeten.
 
 ```bash
 docker compose up -d

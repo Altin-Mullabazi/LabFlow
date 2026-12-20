@@ -6,8 +6,11 @@ using Xunit;
 namespace LabFlow.Tests.Integration.Concurrency;
 
 /// <summary>
-/// One PostgreSQL container for all concurrency tests. The schema is created with EnsureCreated
-/// (Phase A: no migrations). Tests use unique codes, so they do not depend on each other.
+/// One PostgreSQL container for all concurrency tests. Tests use unique codes, so they do not depend on each other.
+/// The schema of this shared database is created with EnsureCreated from <see cref="TestDbContext"/>, on purpose: that
+/// model adds the test-only entities (test_orders, test_lines), which the production migrations do not have, and these
+/// tests check behaviour, not the production schema. The production migrations are tested by MigrationTests, and the
+/// real startup path (Migrate) by DatabaseInitializerTests and DemoDataSeederTests, each on a database of its own.
 /// </summary>
 public class PostgreSqlFixture : IAsyncLifetime
 {
