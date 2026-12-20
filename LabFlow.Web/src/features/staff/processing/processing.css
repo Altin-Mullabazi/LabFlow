@@ -1,0 +1,22 @@
+/* Processing screens: urgent work stands out by text and weight as well as colour. Theme variables only. */
+
+.priority-urgent {
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.worklist-urgent td:first-child {
+  box-shadow: inset 4px 0 0 var(--color-danger);
+}
+
+.result-value {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+.field-count {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: right;
+}

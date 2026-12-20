@@ -12,6 +12,11 @@ import { SampleDetailPage } from '../features/staff/samples/pages/SampleDetailPa
 import { SampleLabelPage } from '../features/staff/samples/pages/SampleLabelPage'
 import { SamplesPage } from '../features/staff/samples/pages/SamplesPage'
 import { sampleRoles } from '../features/staff/samples/roles'
+import { MyWorklistPage } from '../features/staff/processing/pages/MyWorklistPage'
+import { RecordResultPage } from '../features/staff/processing/pages/RecordResultPage'
+import { StaffWorklistsPage } from '../features/staff/processing/pages/StaffWorklistsPage'
+import { ValidationPage } from '../features/staff/processing/pages/ValidationPage'
+import { StaffRoles } from '../features/staff/roles'
 import { RequireStaff } from '../features/staff/RequireStaff'
 import { StaffLayout } from '../features/staff/StaffLayout'
 import { Layout } from '../shared/layout/Layout'
@@ -67,6 +72,38 @@ export const router = createBrowserRouter([
             ),
           },
           { path: 'samples/:id', element: <SampleDetailPage /> },
+          {
+            path: 'worklist',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Technician]}>
+                <MyWorklistPage />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: 'processes/:id/result',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Technician]}>
+                <RecordResultPage />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: 'validation',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.Technician]}>
+                <ValidationPage />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: 'worklists',
+            element: (
+              <RequireStaff allowedRoles={[StaffRoles.LabEmployee, StaffRoles.Administrator]}>
+                <StaffWorklistsPage />
+              </RequireStaff>
+            ),
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

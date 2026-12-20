@@ -14,14 +14,14 @@ const routes = [
     element: <StaffLayout />,
     children: [
       { index: true, element: <p>home page</p> },
-      { path: 'employees', element: <p>employees page</p> },
-      { path: 'worklist', element: <p>worklist page</p> },
+      { path: 'extra-admin', element: <p>admin extra page</p> },
+      { path: 'extra-shared', element: <p>shared extra page</p> },
     ],
   },
 ]
 const extraItems: StaffNavItem[] = [
-  { to: '/staff/employees', label: 'Punonjësit', roles: ['Administrator'] },
-  { to: '/staff/worklist', label: 'Lista e punës', roles: ['Technician', 'Administrator'] },
+  { to: '/staff/extra-admin', label: 'Vetëm admin', roles: ['Administrator'] },
+  { to: '/staff/extra-shared', label: 'Teknik dhe admin', roles: ['Technician', 'Administrator'] },
 ]
 
 beforeEach(() => {
@@ -43,27 +43,35 @@ describe('StaffLayout', () => {
   it('shows the name, the Albanian role label and the items of the role', async () => {
     saveProfile(testProfile({ role: 'Technician', fullName: 'Driton Gashi' }))
 
-    await renderRoutes(m, routes, '/staff/worklist')
+    await renderRoutes(m, routes, '/staff/extra-shared')
 
     expect(m.container.textContent).toContain('Driton Gashi')
     expect(m.container.textContent).toContain('Teknik')
     expect(links()).toEqual([
       ['Ballina', '/staff'],
       ['Mostrat', '/staff/samples'],
-      ['Lista e punës', '/staff/worklist'],
+      ['Lista ime e punës', '/staff/worklist'],
+      ['Validimi', '/staff/validation'],
+      ['Teknik dhe admin', '/staff/extra-shared'],
     ])
-    expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Lista e punës')
-    expect(m.container.textContent).toContain('worklist page')
+    expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Teknik dhe admin')
+    expect(m.container.textContent).toContain('shared extra page')
   })
 
   it('shows every item to an administrator and only the open ones to a lab employee', async () => {
     saveProfile(testProfile({ role: 'Administrator' }))
     await renderRoutes(m, routes, '/staff')
-    expect(links().map(([label]) => label)).toEqual(['Ballina', 'Mostrat', 'Punonjësit', 'Lista e punës'])
+    expect(links().map(([label]) => label)).toEqual([
+      'Ballina',
+      'Mostrat',
+      'Lista e punës e punonjësit',
+      'Vetëm admin',
+      'Teknik dhe admin',
+    ])
     expect(m.container.textContent).toContain('Administrator')
     expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Ballina')
 
-    expect(navItemsFor('LabEmployee').map((i) => i.label)).toEqual(['Ballina', 'Mostrat'])
+    expect(navItemsFor('LabEmployee').map((i) => i.label)).toEqual(['Ballina', 'Mostrat', 'Lista e punës e punonjësit'])
     expect(navItemsFor(null).map((i) => i.label)).toEqual(['Ballina'])
   })
 
