@@ -16,5 +16,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // palette.test.ts reads theme.css as text (?raw); vitest leaves other CSS unprocessed.
+    css: { include: [/theme\.css/] },
   },
 })

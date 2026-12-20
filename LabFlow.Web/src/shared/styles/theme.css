@@ -1,0 +1,172 @@
+/*
+ * The LabFlow design tokens. The colours come from palette.ts (the single source; palette.test.ts keeps both in sync
+ * and checks the contrast). Imported by main.tsx before index.css.
+ */
+:root {
+  color-scheme: light dark;
+
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
+  --color-primary-soft: #ccfbf1;
+  --color-on-primary: #ffffff;
+  --color-accent: #0369a1;
+  --color-bg: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-border: #d8e1e8;
+  --color-text: #12212f;
+  --color-text-muted: #52606d;
+  --color-success: #166534;
+  --color-success-soft: #dcfce7;
+  --color-warning: #92400e;
+  --color-warning-soft: #fef3c7;
+  --color-info: #075985;
+  --color-info-soft: #e0f2fe;
+  --color-danger: #991b1b;
+  --color-danger-soft: #fee2e2;
+  --color-neutral: #374151;
+  --color-neutral-soft: #e5e7eb;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow-sm: 0 1px 2px rgb(18 33 47 / 0.06), 0 1px 3px rgb(18 33 47 / 0.08);
+  --shadow-md: 0 4px 12px rgb(18 33 47 / 0.08), 0 2px 4px rgb(18 33 47 / 0.06);
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --content-width: 1080px;
+  --header-height: 64px;
+  --transition: 150ms ease;
+}
+
+/* Dark theme on screens only: print always uses the light values above. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #2dd4bf;
+    --color-primary-hover: #5eead4;
+    --color-primary-soft: #134e4a;
+    --color-on-primary: #04211e;
+    --color-accent: #7dd3fc;
+    --color-bg: #0b1720;
+    --color-surface: #12212f;
+    --color-border: #2a3b4c;
+    --color-text: #e6edf3;
+    --color-text-muted: #a3b3c2;
+    --color-success: #86efac;
+    --color-success-soft: #14321f;
+    --color-warning: #fcd34d;
+    --color-warning-soft: #3a2a0a;
+    --color-info: #7dd3fc;
+    --color-info-soft: #0c2a3d;
+    --color-danger: #fca5a5;
+    --color-danger-soft: #3b1414;
+    --color-neutral: #d1d5db;
+    --color-neutral-soft: #2b3440;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+}
+
+/* Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+blockquote,
+dl,
+dd,
+ol,
+ul {
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

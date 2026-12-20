@@ -1,65 +1,41 @@
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mount, renderRoutes, unmount, type Mounted } from '../../features/portal/testUtils'
 import { HomePage } from './HomePage'
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean
-}
+// The API status moved from this page to the footer of the Layout (see Layout.test.tsx).
 
-let container: HTMLDivElement
-let root: Root
+let m: Mounted
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
+  m = mount()
 })
 
-afterEach(() => {
-  act(() => root.unmount())
-  container.remove()
-  vi.unstubAllGlobals()
-})
-
-async function renderHome() {
-  await act(async () => root.render(<HomePage />))
-}
+afterEach(() => unmount(m))
 
 describe('HomePage', () => {
-  it('shows "API gati" when /health returns 200', async () => {
-    const fetchMock = vi.fn(async () => new Response('Healthy', { status: 200, headers: { 'Content-Type': 'text/plain' } }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('shows the hero with the two entry points and sets the tab title', async () => {
+    await renderRoutes(m, [{ path: '/', element: <HomePage /> }], '/')
 
-    await renderHome()
-
-    await vi.waitFor(() => expect(container.textContent).toContain('API gati'))
-    expect(container.querySelector('h1')?.textContent).toBe('LabFlow')
-    expect(fetchMock).toHaveBeenCalledWith('/health', expect.anything())
+    expect(m.container.querySelector('h1')?.textContent).toBe('Laboratori juaj, i organizuar.')
+    const links = [...m.container.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links).toEqual([
+      ['Hyr në portalin e pacientit', '/portal'],
+      ['Hyrja e stafit', '/staff'],
+    ])
+    expect(document.title).toBe('Kryefaqja · LabFlow')
   })
 
-  it('shows "API nuk përgjigjet" when /health fails, and checks again on "Provo përsëri"', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(new Response('Healthy', { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('explains the features and the four steps, without calling the API', async () => {
+    await renderRoutes(m, [{ path: '/', element: <HomePage /> }], '/')
 
-    await renderHome()
-    await vi.waitFor(() => expect(container.textContent).toContain('API nuk përgjigjet'))
-
-    await act(async () => container.querySelector('button')!.click())
-
-    await vi.waitFor(() => expect(container.textContent).toContain('API gati'))
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
-
-  it('shows "API nuk përgjigjet" when /health returns an error status', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
-
-    await renderHome()
-
-    await vi.waitFor(() => expect(container.textContent).toContain('API nuk përgjigjet'))
+    const cards = [...m.container.querySelectorAll('.feature h3')].map((h) => h.textContent)
+    expect(cards).toEqual(['Raportet e tua', 'Ndiq analizat', 'E sigurt'])
+    const steps = [...m.container.querySelectorAll('.steps li h3')].map((h) => h.textContent)
+    expect(steps).toEqual([
+      'Hapi 1: Regjistrimi te laboratori',
+      'Hapi 2: Marrja e mostrës',
+      'Hapi 3: Analiza dhe validimi',
+      'Hapi 4: Raporti i gatshëm me SMS',
+    ])
   })
 })

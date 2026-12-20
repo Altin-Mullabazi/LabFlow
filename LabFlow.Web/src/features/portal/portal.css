@@ -1,121 +1,469 @@
-.portal {
-  max-width: 720px;
+/* Patient portal: login, shell with tabs, reports, report document and request progress. */
+
+/* Login */
+.login {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5) 0;
 }
 
-.portal-form {
+.login-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  max-width: 360px;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
 }
 
-.portal-form input {
-  font: inherit;
-  padding: 0.5rem;
-  border: 1px solid #d9e2ec;
-  border-radius: 4px;
+.login-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
 }
 
-.portal button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
-  cursor: pointer;
+.login-logo {
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--space-2);
 }
 
-.portal button:disabled {
-  cursor: not-allowed;
+.login-kicker {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
-.portal .link-button {
+.login-title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+}
+
+.login-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
   padding: 0;
-  border: none;
-  background: none;
-  color: #486581;
-  text-decoration: underline;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 
-.portal-actions {
+.login-steps li {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 3px solid var(--color-border);
 }
 
-.portal-heading {
+.login-steps li.active,
+.login-steps li.done {
+  border-top-color: var(--color-primary);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.login-step-number {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-neutral-soft);
+  color: var(--color-neutral);
+  font-size: 0.75rem;
+  font-weight: var(--weight-bold);
+}
+
+.login-steps li.active .login-step-number,
+.login-steps li.done .login-step-number {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+@media (max-width: 640px) {
+  .login {
+    padding: 0;
+  }
+
+  .login-card {
+    padding: var(--space-5);
+  }
+}
+
+/* Shell */
+.portal-shell-header {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
-.portal-message {
-  color: #102a43;
+.portal-shell-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
-.portal-error {
-  color: #b42318;
-}
-
-.portal-note {
-  color: #486581;
-  font-style: italic;
-}
-
-.table-wrap {
+.portal-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
 }
 
-.portal-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: #ffffff;
-}
-
-.portal-table th,
-.portal-table td {
-  text-align: left;
-  padding: 0.5rem;
-  border-bottom: 1px solid #d9e2ec;
-  vertical-align: top;
-}
-
-.portal-table .code {
-  color: #486581;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+.portal-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
-  .main {
-    padding: 1rem;
+.portal-tabs a:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.portal-tabs a.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+/* Reports list */
+.report-number {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+/* Report document */
+.report-back {
+  margin-bottom: var(--space-4);
+}
+
+.report-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.report-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.report-document {
+  padding: var(--space-6);
+}
+
+.report-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--space-5);
+  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-5);
+  border-bottom: 2px solid var(--color-primary);
+}
+
+.report-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-lg);
+}
+
+.report-logo {
+  width: 36px;
+  height: 36px;
+}
+
+.report-kind {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.report-title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+}
+
+.report-analysis {
+  display: flex;
+  flex-direction: column;
+}
+
+.report-value {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-note {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.print-only {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .report-document {
+    padding: var(--space-4);
   }
 
-  .header {
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    padding: 0.75rem 1rem;
+  .report-head {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .report-analysis {
+    align-items: flex-end;
   }
 }
 
+/* Requests */
+.request-list,
+.analysis-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.request-list {
+  gap: var(--space-5);
+}
+
+.request-date {
+  font-size: var(--text-sm);
+}
+
+.analysis-list {
+  gap: var(--space-3);
+}
+
+.analysis-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.analysis-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.analysis-name {
+  font-weight: var(--weight-semibold);
+}
+
+.request-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.request-note a {
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+}
+
+.request-note svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Progress stepper */
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.stepper-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The connector to the previous step. */
+.stepper-step + .stepper-step::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: calc(50% + 18px);
+  width: calc(100% - 36px);
+  height: 2px;
+  background: var(--color-border);
+}
+
+.stepper-done + .stepper-step::before,
+.stepper-done::before {
+  background: var(--color-primary);
+}
+
+.stepper-marker {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  font-weight: var(--weight-bold);
+  font-size: 0.75rem;
+}
+
+.stepper-marker svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+.stepper-done {
+  color: var(--color-text);
+}
+
+.stepper-done .stepper-marker {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.stepper-current {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.stepper-current .stepper-marker {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+
+@media (max-width: 640px) {
+  .stepper {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .stepper-step {
+    flex-direction: row;
+    text-align: left;
+  }
+
+  .stepper-step + .stepper-step::before {
+    top: auto;
+    bottom: calc(100% + 1px);
+    left: 13px;
+    right: auto;
+    width: 2px;
+    height: calc(var(--space-3) - 2px);
+  }
+}
+
+/* Print: the report as a plain A4 document. */
+@page {
+  size: A4;
+  margin: 18mm;
+}
+
 @media print {
-  .header,
-  .nav,
-  button,
-  .no-print {
+  .portal-shell-header,
+  .portal-tabs,
+  .report-back {
     display: none !important;
   }
 
-  .main {
+  .report-document {
     padding: 0;
-    max-width: none;
+    border: none;
+    color: #000000;
+    background: #ffffff;
+  }
+
+  .report-head {
+    border-bottom-color: #000000;
+  }
+
+  .report-kind,
+  .report-document .muted,
+  .report-document .code,
+  .report-note {
+    color: #000000;
+  }
+
+  .report-table-wrap {
+    overflow: visible;
+    border: 1px solid #000000;
+    border-radius: 0;
+  }
+
+  .report-table thead th {
+    position: static;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .report-table tr {
+    break-inside: avoid;
+  }
+
+  .report-table th,
+  .report-table td {
+    border-bottom-color: #999999;
+  }
+
+  .print-only {
+    display: block;
+    margin-top: var(--space-5);
+    font-size: var(--text-sm);
   }
 }

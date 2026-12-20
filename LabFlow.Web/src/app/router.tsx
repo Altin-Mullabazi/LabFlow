@@ -2,6 +2,8 @@ import { createBrowserRouter } from 'react-router'
 import { PortalPage } from '../features/portal/pages/PortalPage'
 import { ReportDetailPage } from '../features/portal/pages/ReportDetailPage'
 import { ReportsPage } from '../features/portal/pages/ReportsPage'
+import { RequestsPage } from '../features/portal/pages/RequestsPage'
+import { PortalShell } from '../features/portal/PortalShell'
 import { RequirePatient } from '../features/portal/RequirePatient'
 import { StaffPage } from '../features/staff/pages/StaffPage'
 import { Layout } from '../shared/layout/Layout'
@@ -16,20 +18,17 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'portal', element: <PortalPage /> },
       {
-        path: 'portal/reports',
+        path: 'portal',
         element: (
           <RequirePatient>
-            <ReportsPage />
+            <PortalShell />
           </RequirePatient>
         ),
-      },
-      {
-        path: 'portal/reports/:id',
-        element: (
-          <RequirePatient>
-            <ReportDetailPage />
-          </RequirePatient>
-        ),
+        children: [
+          { path: 'reports', element: <ReportsPage /> },
+          { path: 'reports/:id', element: <ReportDetailPage /> },
+          { path: 'requests', element: <RequestsPage /> },
+        ],
       },
       { path: 'staff', element: <StaffPage /> },
       { path: '*', element: <NotFoundPage /> },

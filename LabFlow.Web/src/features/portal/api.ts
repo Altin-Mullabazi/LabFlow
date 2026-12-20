@@ -1,5 +1,5 @@
 import { apiRequest } from '../../shared/api/client'
-import type { AuthToken, PortalReportDetail, ReportSummary } from './types'
+import type { AuthToken, PortalReportDetail, PortalRequestSummary, ReportSummary } from './types'
 
 /** Asks for an SMS code. The API always answers 202, whether or not the number exists. */
 export function requestOtp(personalNumber: string): Promise<void> {
@@ -17,6 +17,10 @@ export function getMyReports(token: string, signal?: AbortSignal): Promise<Repor
 
 export function getMyReport(id: number, token: string, signal?: AbortSignal): Promise<PortalReportDetail> {
   return apiRequest<PortalReportDetail>(`/api/portal/reports/${id}`, { token, signal })
+}
+
+export function getMyRequests(token: string, signal?: AbortSignal): Promise<PortalRequestSummary[]> {
+  return apiRequest<PortalRequestSummary[]>('/api/portal/requests', { token, signal })
 }
 
 /** Parses an API timestamp as UTC; a value without an offset is UTC too. */

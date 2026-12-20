@@ -28,3 +28,20 @@ export interface PortalReportDetail {
   issuedAt: string
   results: PortalReportResult[]
 }
+
+/** One analysis of a request in GET /api/portal/requests. */
+export interface PortalRequestedAnalysis {
+  analysisTypeCode: string
+  analysisTypeName: string
+  /** RequestedAnalysisStatus: Requested, SampleReceived, InProgress, Completed, Cancelled. */
+  status: string
+}
+
+/** One request of GET /api/portal/requests, newest first. */
+export interface PortalRequestSummary {
+  requestId: number
+  requestDate: string
+  /** RequestStatus: Registered, InProgress, Completed, Cancelled. */
+  status: string
+  analyses: PortalRequestedAnalysis[]
+}

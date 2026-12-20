@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../../shared/api/client'
+import { Alert, EmptyState, LoadingRows } from '../../../shared/feedback'
+import { RefreshIcon } from '../../../shared/icons'
+import { usePageTitle } from '../../../shared/usePageTitle'
 import { formatDateTime, getMyReports } from '../api'
 import { clearSession, expiredState, getToken } from '../session'
 import type { ReportSummary } from '../types'
@@ -10,8 +13,10 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; reports:
 
 /** The issued reports of the signed-in patient, newest first. */
 export function ReportsPage() {
+  usePageTitle('Raportet e mia')
   const navigate = useNavigate()
   const [state, setState] = useState<State>({ kind: 'loading' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const token = getToken()
@@ -32,36 +37,51 @@ export function ReportsPage() {
         setState({ kind: 'error' })
       })
     return () => controller.abort()
-  }, [navigate])
+  }, [navigate, attempt])
 
-  function logOut() {
-    clearSession()
-    navigate('/portal', { replace: true })
+  function retry() {
+    setState({ kind: 'loading' })
+    setAttempt((n) => n + 1)
   }
 
   return (
-    <section className="portal">
-      <div className="portal-heading">
-        <h1>Raportet e mia</h1>
-        <button type="button" onClick={logOut}>
-          Dil
-        </button>
-      </div>
-      {state.kind === 'loading' && <p role="status">Duke ngarkuar raportet…</p>}
+    <section className="portal-page">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Raportet e mia</h1>
+          <p className="page-subtitle">Raportet e lëshuara nga laboratori</p>
+        </div>
+      </header>
+
+      {state.kind === 'loading' && <LoadingRows label="Duke ngarkuar raportet…" />}
+
       {state.kind === 'error' && (
-        <p className="portal-error" role="alert">
-          Gabim në lidhje me serverin. Provoni përsëri.
-        </p>
+        <div className="stack">
+          <Alert kind="error">Gabim në lidhje me serverin. Provoni përsëri.</Alert>
+          <div>
+            <button type="button" className="btn btn-secondary" onClick={retry}>
+              <RefreshIcon />
+              Provo përsëri
+            </button>
+          </div>
+        </div>
       )}
-      {state.kind === 'ready' && state.reports.length === 0 && <p role="status">Nuk keni raporte të gatshme.</p>}
+
+      {state.kind === 'ready' && state.reports.length === 0 && (
+        <EmptyState title="Nuk keni raporte të gatshme.">
+          <p>Kur laboratori ta lëshojë raportin, do të merrni SMS dhe do ta shihni këtu.</p>
+          <Link to="/portal/requests">Shiko analizat e mia</Link>
+        </EmptyState>
+      )}
+
       {state.kind === 'ready' && state.reports.length > 0 && (
-        <div className="table-wrap">
-          <table className="portal-table">
+        <div className="table-wrap table-cards-wrap">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th scope="col">Numri i raportit</th>
                 <th scope="col">Data e lëshimit</th>
-                <th scope="col">
+                <th scope="col" className="actions">
                   <span className="visually-hidden">Veprime</span>
                 </th>
               </tr>
@@ -69,10 +89,14 @@ export function ReportsPage() {
             <tbody>
               {state.reports.map((report) => (
                 <tr key={report.reportId}>
-                  <td>{report.reportNumber}</td>
-                  <td>{formatDateTime(report.issuedAt)}</td>
-                  <td>
-                    <Link to={`/portal/reports/${report.reportId}`}>Shiko</Link>
+                  <td data-label="Numri i raportit" className="report-number">
+                    {report.reportNumber}
+                  </td>
+                  <td data-label="Data e lëshimit">{formatDateTime(report.issuedAt)}</td>
+                  <td className="actions">
+                    <Link to={`/portal/reports/${report.reportId}`} className="btn btn-secondary btn-sm">
+                      Shiko
+                    </Link>
                   </td>
                 </tr>
               ))}

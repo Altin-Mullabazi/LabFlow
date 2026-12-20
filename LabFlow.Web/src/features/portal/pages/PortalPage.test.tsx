@@ -56,6 +56,8 @@ describe('PortalPage', () => {
     const code = input('otp-code')
     expect(code.getAttribute('inputmode')).toBe('numeric')
     expect(code.getAttribute('autocomplete')).toBe('one-time-code')
+    expect(code.maxLength).toBe(6)
+    expect(m.container.querySelector('[aria-current=step]')?.textContent).toContain('Kodi me SMS')
     expect(document.activeElement).toBe(code)
     expect(m.container.querySelector('label[for=otp-code]')?.textContent).toBe('Kodi nga SMS')
     expect(fetchMock.mock.calls[0][0]).toBe('/api/portal/otp')
@@ -113,7 +115,7 @@ describe('PortalPage', () => {
     await renderRoutes(m, routes, '/portal')
 
     await submitNumber()
-    expect(button(m.container, 'Dërgo kodin').disabled).toBe(true)
+    expect(button(m.container, 'Duke dërguar').disabled).toBe(true)
 
     await act(async () => release(new Response(null, { status: 202 })))
     expect(button(m.container, 'Hyr').disabled).toBe(false)
@@ -125,7 +127,7 @@ describe('PortalPage', () => {
     await renderRoutes(m, routes, '/portal')
     await submitNumber()
 
-    const resend = () => button(m.container, 'Dërgo kodin përsëri')
+    const resend = () => button(m.container, 'Dërgo përsëri kodin')
     expect(resend().disabled).toBe(true)
     expect(resend().textContent).toContain('60 s')
 
@@ -135,12 +137,12 @@ describe('PortalPage', () => {
 
     await act(async () => vi.advanceTimersByTime(30_000))
     expect(resend().disabled).toBe(false)
-    expect(resend().textContent).toBe('Dërgo kodin përsëri')
+    expect(resend().textContent).toBe('Dërgo përsëri kodin')
 
     await act(async () => resend().click())
     expect(resend().disabled).toBe(true)
 
-    await act(async () => button(m.container, 'Ndrysho numrin personal').click())
+    await act(async () => button(m.container, 'Ndrysho numrin').click())
     expect(input('personal-number').value).toBe('1234567890')
   })
 

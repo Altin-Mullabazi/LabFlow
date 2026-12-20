@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../shared/api/client'
+import { Alert, LoadingRows } from '../../../shared/feedback'
+import { ArrowLeftIcon, LogoMark, PrintIcon } from '../../../shared/icons'
+import { usePageTitle } from '../../../shared/usePageTitle'
 import { formatDateTime, getMyReport } from '../api'
 import { clearSession, expiredState, getToken } from '../session'
 import type { PortalReportDetail } from '../types'
@@ -13,6 +16,7 @@ const dash = (value: string | null | undefined) => (value && value.trim() !== ''
 /** One issued report with its results. */
 export function ReportDetailPage() {
   const { id } = useParams()
+  usePageTitle('Raporti')
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<{ id: string; state: State } | null>(null)
   const reportId = Number(id)
@@ -47,58 +51,69 @@ export function ReportDetailPage() {
   }, [id, reportId, validId, navigate])
 
   return (
-    <section className="portal">
-      <p className="no-print">
-        <Link to="/portal/reports">Kthehu te raportet</Link>
+    <section className="portal-page">
+      <p className="no-print report-back">
+        <Link to="/portal/reports">
+          <ArrowLeftIcon />
+          Kthehu te raportet
+        </Link>
       </p>
-      {state.kind === 'loading' && <p role="status">Duke ngarkuar raportin…</p>}
-      {state.kind === 'notFound' && (
-        <p className="portal-error" role="alert">
-          Raporti nuk u gjet.
-        </p>
-      )}
-      {state.kind === 'error' && (
-        <p className="portal-error" role="alert">
-          Gabim në lidhje me serverin. Provoni përsëri.
-        </p>
-      )}
+      {state.kind === 'loading' && <LoadingRows label="Duke ngarkuar raportin…" count={1} className="skeleton-card" />}
+      {state.kind === 'notFound' && <Alert kind="error">Raporti nuk u gjet.</Alert>}
+      {state.kind === 'error' && <Alert kind="error">Gabim në lidhje me serverin. Provoni përsëri.</Alert>}
       {state.kind === 'ready' && (
-        <>
-          <div className="portal-heading">
-            <h1>Raporti {state.report.reportNumber}</h1>
-            <button type="button" onClick={() => window.print()}>
+        <article className="card report-document" aria-labelledby="report-title">
+          <header className="report-head">
+            <div className="report-brand">
+              <LogoMark className="report-logo" />
+              <span>LabFlow</span>
+            </div>
+            <div className="report-meta">
+              <p className="report-kind">Raport laboratorik</p>
+              <h1 id="report-title" className="report-title">
+                Raporti {state.report.reportNumber}
+              </h1>
+              <p className="muted">Data e lëshimit: {formatDateTime(state.report.issuedAt)}</p>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+              <PrintIcon />
               Printo
             </button>
-          </div>
-          <p>Data e lëshimit: {formatDateTime(state.report.issuedAt)}</p>
-          <div className="table-wrap">
-            <table className="portal-table">
+          </header>
+          <div className="table-wrap table-cards-wrap report-table-wrap">
+            <table className="table table-cards report-table">
               <thead>
                 <tr>
                   <th scope="col">Analiza</th>
-                  <th scope="col">Rezultati</th>
-                  <th scope="col">Vlerat normale</th>
+                  <th scope="col">Vlera</th>
+                  <th scope="col">Njësia</th>
+                  <th scope="col">Intervali normal</th>
                   <th scope="col">Interpretimi</th>
                 </tr>
               </thead>
               <tbody>
                 {state.report.results.map((result, index) => (
                   <tr key={`${result.analysisTypeCode}-${index}`}>
-                    <td>
-                      {result.analysisTypeName}
-                      <br />
-                      <small className="code">{result.analysisTypeCode}</small>
+                    <td data-label="Analiza">
+                      <span className="report-analysis">
+                        {result.analysisTypeName}
+                        <small className="code">{result.analysisTypeCode}</small>
+                      </span>
                     </td>
-                    <td>{result.unit ? `${dash(result.value)} ${result.unit}` : dash(result.value)}</td>
-                    <td>{dash(result.normalRange)}</td>
-                    <td>{dash(result.interpretation)}</td>
+                    <td data-label="Vlera" className="report-value">
+                      {dash(result.value)}
+                    </td>
+                    <td data-label="Njësia">{dash(result.unit)}</td>
+                    <td data-label="Intervali normal">{dash(result.normalRange)}</td>
+                    <td data-label="Interpretimi">{dash(result.interpretation)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="portal-note">Rezultatet duhet të interpretohen nga mjeku juaj.</p>
-        </>
+          <p className="report-note">Rezultatet duhet të interpretohen nga mjeku juaj.</p>
+          <p className="print-only report-footer">Raport i gjeneruar nga LabFlow</p>
+        </article>
       )}
     </section>
   )
