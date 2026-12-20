@@ -8,7 +8,8 @@ namespace LabFlow.Domain.LabProcessing.Entities;
 /// The processing of one requested analysis on a sample by one employee (DDD 2.3, 2.11).
 /// Lifecycle: Assigned → Processing → Completed (with an Entered <see cref="Result"/>), or Cancelled before that.
 /// The process stays open until its result is validated or rejected by another employee, or it is cancelled.
-/// <see cref="RequestedAnalysisId"/> is a plain reference to the Patient Portal module, not a foreign key.
+/// <see cref="RequestedAnalysisId"/> is a plain domain reference to the Patient Portal module (only an int id); the
+/// database foreign key is declared in Infrastructure.Shared.CrossModuleForeignKeys.
 /// </summary>
 public class AnalysisProcess : AggregateRoot
 {

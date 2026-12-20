@@ -6,8 +6,9 @@ namespace LabFlow.Domain.LabProcessing.Entities;
 
 /// <summary>
 /// A sample taken from a patient (DDD 2.3, 2.11). Lifecycle: Collected → Received → Processing → Completed;
-/// it can be Cancelled from any state before Completed. <see cref="PatientId"/> is a plain reference to the
-/// Patient Portal module, not a foreign key.
+/// it can be Cancelled from any state before Completed. <see cref="PatientId"/> is a plain domain reference to
+/// the Patient Portal module (only an int id); the database foreign key is declared in
+/// Infrastructure.Shared.CrossModuleForeignKeys.
 /// </summary>
 public class Sample : AggregateRoot
 {

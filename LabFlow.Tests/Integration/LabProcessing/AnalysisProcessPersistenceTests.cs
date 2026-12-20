@@ -17,7 +17,6 @@ namespace LabFlow.Tests.Integration.LabProcessing;
 public class AnalysisProcessPersistenceTests
 {
     private static readonly DateTime Now = new(2026, 12, 16, 10, 0, 0, DateTimeKind.Utc);
-    private static int _nextRequestedAnalysisId = Random.Shared.Next(1_000_000, 100_000_000);
 
     private readonly PostgreSqlFixture _db;
 
@@ -30,7 +29,7 @@ public class AnalysisProcessPersistenceTests
     public async Task A_process_is_saved_and_read_back_with_its_result()
     {
         var (sampleId, technician, _) = await Setup();
-        var requestedAnalysisId = NewRequestedAnalysisId();
+        var requestedAnalysisId = await NewRequestedAnalysisId();
         var id = await CompletedProcess(sampleId, requestedAnalysisId, technician);
 
         using var scope = Scope();
@@ -66,7 +65,7 @@ public class AnalysisProcessPersistenceTests
     public async Task Only_one_open_process_per_requested_analysis_but_a_new_one_after_cancel_or_validation()
     {
         var (sampleId, technician, validator) = await Setup();
-        var requestedAnalysisId = NewRequestedAnalysisId();
+        var requestedAnalysisId = await NewRequestedAnalysisId();
         var first = await Save(AnalysisProcess.Assign(sampleId, requestedAnalysisId, technician));
 
         await Assert.ThrowsAsync<ConflictException>(() =>
@@ -90,7 +89,7 @@ public class AnalysisProcessPersistenceTests
     public async Task ListOpenBySample_and_HasOpenForRequestedAnalysis_see_only_open_processes()
     {
         var (sampleId, technician, validator) = await Setup();
-        var (openRa, cancelledRa, validatedRa) = (NewRequestedAnalysisId(), NewRequestedAnalysisId(), NewRequestedAnalysisId());
+        var (openRa, cancelledRa, validatedRa) = (await NewRequestedAnalysisId(), await NewRequestedAnalysisId(), await NewRequestedAnalysisId());
         var open = await Save(AnalysisProcess.Assign(sampleId, openRa, technician));
         var cancelled = await Save(AnalysisProcess.Assign(sampleId, cancelledRa, technician));
         await Change(cancelled, p => p.Cancel());
@@ -105,14 +104,14 @@ public class AnalysisProcessPersistenceTests
         Assert.True(await repository.HasOpenForRequestedAnalysis(openRa));
         Assert.False(await repository.HasOpenForRequestedAnalysis(cancelledRa));
         Assert.False(await repository.HasOpenForRequestedAnalysis(validatedRa));
-        Assert.False(await repository.HasOpenForRequestedAnalysis(NewRequestedAnalysisId()));
+        Assert.False(await repository.HasOpenForRequestedAnalysis(await NewRequestedAnalysisId()));
     }
 
     [Fact]
     public async Task Changing_only_the_result_increments_the_process_version()
     {
         var (sampleId, technician, _) = await Setup();
-        var id = await CompletedProcess(sampleId, NewRequestedAnalysisId(), technician);
+        var id = await CompletedProcess(sampleId, await NewRequestedAnalysisId(), technician);
         int versionBefore;
 
         await using (var ctx = _db.NewContext())
@@ -140,7 +139,7 @@ public class AnalysisProcessPersistenceTests
     {
         var (sampleId, technician, validator) = await Setup();
         var otherValidator = await TestEmployees.Create(_db, EmployeeRole.LabEmployee);
-        var id = await CompletedProcess(sampleId, NewRequestedAnalysisId(), technician);
+        var id = await CompletedProcess(sampleId, await NewRequestedAnalysisId(), technician);
 
         await using var a = _db.NewContext();
         await using var b = _db.NewContext();
@@ -166,7 +165,7 @@ public class AnalysisProcessPersistenceTests
         var technician = await TestEmployees.Create(_db, EmployeeRole.Technician);
         var validator = await TestEmployees.Create(_db, EmployeeRole.LabEmployee);
 
-        var sample = Sample.Collect(42, "Blood", Now.AddHours(-2), technician, "BC-" + Guid.NewGuid().ToString("N")[..16], Now);
+        var sample = Sample.Collect(await TestReferences.Patient(_db), "Blood", Now.AddHours(-2), technician, "BC-" + Guid.NewGuid().ToString("N")[..16], Now);
         await using var ctx = _db.NewContext();
         ctx.Add(sample);
         await UnitOfWork(ctx).SaveChanges();
@@ -208,5 +207,6 @@ public class AnalysisProcessPersistenceTests
     private static IAnalysisProcessRepository Repository(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<IAnalysisProcessRepository>();
 
-    private static int NewRequestedAnalysisId() => Interlocked.Increment(ref _nextRequestedAnalysisId);
+    /// <summary>A real requested analysis (analysis_process.requested_analysis_id has a foreign key).</summary>
+    private Task<int> NewRequestedAnalysisId() => TestReferences.RequestedAnalysis(_db);
 }
