@@ -51,6 +51,9 @@ public class LabFlowDbContext : IdentityUserContext<StaffUser, int>
             modelBuilder.ApplyConfigurationsFromAssembly(assembly);
         }
 
+        // Foreign keys between Lab Processing and Patient Portal (after both modules' configurations).
+        CrossModuleForeignKeys.Configure(modelBuilder);
+
         // Numbers of sample barcodes (Lab Processing BarcodeGenerator); it never restarts.
         modelBuilder.HasSequence<long>(SampleBarcodeSequence);
 

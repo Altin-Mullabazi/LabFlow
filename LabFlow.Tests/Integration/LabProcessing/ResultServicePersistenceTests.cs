@@ -19,8 +19,6 @@ namespace LabFlow.Tests.Integration.LabProcessing;
 [Collection(PostgreSqlCollection.Name)]
 public class ResultServicePersistenceTests
 {
-    private static int _nextRequestedAnalysisId = Random.Shared.Next(100_000_000, 200_000_000);
-
     private readonly PostgreSqlFixture _db;
     private readonly LabProcessingScenario _scenario;
 
@@ -183,7 +181,7 @@ public class ResultServicePersistenceTests
 
     private async Task<int> SaveProcess(int sampleId, int technician, bool recordResult, int? validateBy = null)
     {
-        var process = AnalysisProcess.Assign(sampleId, Interlocked.Increment(ref _nextRequestedAnalysisId), technician);
+        var process = AnalysisProcess.Assign(sampleId, await TestReferences.RequestedAnalysis(_db), technician);
         process.Start(technician, _scenario.Now.AddHours(-1));
         if (recordResult)
         {

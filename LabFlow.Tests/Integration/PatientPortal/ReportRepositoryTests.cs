@@ -4,6 +4,7 @@ using LabFlow.Domain.PatientPortal.Enums;
 using LabFlow.Infrastructure.PatientPortal;
 using LabFlow.Infrastructure.Shared;
 using LabFlow.Tests.Integration.Concurrency;
+using LabFlow.Tests.Integration.LabProcessing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static LabFlow.Tests.Integration.Concurrency.PostgreSqlFixture;
@@ -27,7 +28,8 @@ public class ReportRepositoryTests
     public async Task GetById_returns_the_report_with_its_result_ids()
     {
         var requestId = await TestPatientPortal.CreateRequest(_db);
-        var report = Report.CreateDraft(NewNumber(), requestId, [30, 10, 20]);
+        var r = await Results(3);
+        var report = Report.CreateDraft(NewNumber(), requestId, [r[2], r[0], r[1]]);
         await Save(report);
 
         using var read = Scope();
@@ -37,7 +39,7 @@ public class ReportRepositoryTests
         Assert.Equal(report.ReportNumber, loaded.ReportNumber);
         Assert.Equal(requestId, loaded.RequestId);
         Assert.Equal(ReportStatus.Draft, loaded.Status);
-        Assert.Equal([10, 20, 30], loaded.ResultIds);
+        Assert.Equal([r[0], r[1], r[2]], loaded.ResultIds);
         Assert.Null(await Repository(read).GetById(int.MaxValue));
     }
 
@@ -45,7 +47,7 @@ public class ReportRepositoryTests
     public async Task HasIssuedForRequest_is_true_only_while_a_report_is_issued()
     {
         var requestId = await TestPatientPortal.CreateRequest(_db);
-        var report = Report.CreateDraft(NewNumber(), requestId, [1]);
+        var report = Report.CreateDraft(NewNumber(), requestId, [(await Results(1))[0]]);
         await Save(report);
 
         Assert.False(await HasIssued(requestId)); // Draft
@@ -64,11 +66,12 @@ public class ReportRepositoryTests
     {
         var requestId = await TestPatientPortal.CreateRequest(_db);
         var otherRequestId = await TestPatientPortal.CreateRequest(_db);
-        var revoked = await Save(Issued(requestId, Now));
+        var results = await Results(2);
+        var revoked = await Save(Issued(requestId, Now, results));
         await Change(revoked, r => r.Revoke());
-        var issued = await Save(Issued(requestId, Now.AddHours(1)));
-        var draft = await Save(Report.CreateDraft(NewNumber(), requestId, [7, 3]));
-        await Save(Report.CreateDraft(NewNumber(), otherRequestId, [1]));
+        var issued = await Save(Issued(requestId, Now.AddHours(1), results));
+        var draft = await Save(Report.CreateDraft(NewNumber(), requestId, [results[1], results[0]]));
+        await Save(Report.CreateDraft(NewNumber(), otherRequestId, [results[0]]));
 
         using var read = Scope();
         var reports = await Repository(read).ListByRequest(requestId);
@@ -77,7 +80,7 @@ public class ReportRepositoryTests
         Assert.Equal(
             [ReportStatus.Draft, ReportStatus.Issued, ReportStatus.Revoked],
             reports.Select(r => r.Status));
-        Assert.Equal([3, 7], reports[0].ResultIds);
+        Assert.Equal([results[0], results[1]], reports[0].ResultIds);
         Assert.Empty(await Repository(read).ListByRequest(int.MaxValue));
     }
 
@@ -87,31 +90,36 @@ public class ReportRepositoryTests
         // At most one Issued report per request, so each issued report gets its own request of the patient.
         var patientId = await TestPatientPortal.CreatePatient(_db);
         var otherPatientRequest = await TestPatientPortal.CreateRequest(_db);
+        var results = await Results(2);
 
-        var oldest = await Save(Issued(await CreateRequest(patientId), Now.AddDays(-2)));
-        var sameTimeFirst = await Save(Issued(await CreateRequest(patientId), Now));
+        var oldest = await Save(Issued(await CreateRequest(patientId), Now.AddDays(-2), results));
+        var sameTimeFirst = await Save(Issued(await CreateRequest(patientId), Now, results));
         var revokedRequest = await CreateRequest(patientId);
-        var revoked = await Save(Issued(revokedRequest, Now.AddDays(1)));
+        var revoked = await Save(Issued(revokedRequest, Now.AddDays(1), results));
         await Change(revoked, r => r.Revoke());
-        var sameTimeSecond = await Save(Issued(await CreateRequest(patientId), Now));
-        await Save(Report.CreateDraft(NewNumber(), revokedRequest, [1]));
-        await Save(Issued(otherPatientRequest, Now.AddDays(2)));
+        var sameTimeSecond = await Save(Issued(await CreateRequest(patientId), Now, results));
+        await Save(Report.CreateDraft(NewNumber(), revokedRequest, [results[0]]));
+        await Save(Issued(otherPatientRequest, Now.AddDays(2), results));
 
         using var read = Scope();
         var reports = await Repository(read).ListIssuedByPatient(patientId);
 
         Assert.Equal([sameTimeSecond, sameTimeFirst, oldest], reports.Select(r => r.Id));
         Assert.All(reports, r => Assert.Equal(ReportStatus.Issued, r.Status));
-        Assert.All(reports, r => Assert.Equal([1, 2], r.ResultIds));
+        Assert.All(reports, r => Assert.Equal([results[0], results[1]], r.ResultIds));
         Assert.Empty(await Repository(read).ListIssuedByPatient(int.MaxValue));
     }
 
-    private static Report Issued(int requestId, DateTime issuedAt)
+    /// <summary>An issued report linking the two results in reverse order (the ids are read back sorted).</summary>
+    private static Report Issued(int requestId, DateTime issuedAt, IReadOnlyList<int> results)
     {
-        var report = Report.CreateDraft(NewNumber(), requestId, [2, 1]);
+        var report = Report.CreateDraft(NewNumber(), requestId, [results[1], results[0]]);
         report.Issue(issuedAt, "reports/" + report.ReportNumber);
         return report;
     }
+
+    // report_results.result_id has a foreign key to result, so the links need real results (ids ascending).
+    private Task<IReadOnlyList<int>> Results(int count) => TestReferences.Results(_db, count);
 
     /// <summary>A registered request of the given patient for one new analysis type.</summary>
     private async Task<int> CreateRequest(int patientId)

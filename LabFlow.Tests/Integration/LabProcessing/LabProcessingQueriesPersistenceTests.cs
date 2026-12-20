@@ -15,8 +15,6 @@ namespace LabFlow.Tests.Integration.LabProcessing;
 [Collection(PostgreSqlCollection.Name)]
 public class LabProcessingQueriesPersistenceTests
 {
-    private static int _nextRequestedAnalysisId = Random.Shared.Next(200_000_000, 300_000_000);
-
     private readonly PostgreSqlFixture _db;
     private readonly LabProcessingScenario _scenario;
 
@@ -86,7 +84,9 @@ public class LabProcessingQueriesPersistenceTests
         var (sampleId, _) = await _scenario.ReceivedSampleWithRequestedAnalysis();
         var technician = await TestEmployees.Create(_db);
         var validator = await TestEmployees.Create(_db); // validated_by_employee_id has a foreign key to employee
-        var (a, b, c, none) = (NewId(), NewId(), NewId(), NewId());
+        // Real requested analyses: analysis_process.requested_analysis_id has a foreign key.
+        var ids = (await TestReferences.RequestedAnalyses(_db, 4)).RequestedAnalysisIds;
+        var (a, b, c, none) = (ids[0], ids[1], ids[2], ids[3]);
 
         // a: validated, then a newer process in progress → the newer one.
         await Save(sampleId, a, technician, p => Complete(p, technician, validateBy: validator));
@@ -133,6 +133,4 @@ public class LabProcessingQueriesPersistenceTests
     private IResultQuery Results() => _scenario.Service<IResultQuery>(0, Roles.Technician);
 
     private IAnalysisProgressQuery Progress() => _scenario.Service<IAnalysisProgressQuery>(0, Roles.Technician);
-
-    private static int NewId() => Interlocked.Increment(ref _nextRequestedAnalysisId);
 }

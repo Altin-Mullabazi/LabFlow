@@ -18,6 +18,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <!-- Vetëm për mjetin dotnet-ef (migrimet); nuk shpërndahet me aplikacionin. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
     <!-- Identity (llogaritë e stafit) dhe JWT jetojnë vetëm në Infrastructure (DDD 0.7). -->
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />

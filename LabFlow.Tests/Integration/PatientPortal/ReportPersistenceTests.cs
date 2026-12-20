@@ -2,6 +2,7 @@ using LabFlow.Application.Shared.Exceptions;
 using LabFlow.Domain.PatientPortal.Entities;
 using LabFlow.Domain.PatientPortal.Enums;
 using LabFlow.Tests.Integration.Concurrency;
+using LabFlow.Tests.Integration.LabProcessing;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using static LabFlow.Tests.Integration.Concurrency.PostgreSqlFixture;
@@ -28,21 +29,23 @@ public class ReportPersistenceTests
     public async Task A_report_is_saved_and_read_back_with_its_result_ids()
     {
         var requestId = await NewRequestId();
-        var id = await Save(Report.CreateDraft(NewNumber(), requestId, [30, 10, 20]));
+        var r = await Results(3);
+        var id = await Save(Report.CreateDraft(NewNumber(), requestId, [r[2], r[0], r[1]]));
 
         await using var ctx = _db.NewContext();
         var loaded = await Load(ctx, id);
         Assert.Equal(requestId, loaded.RequestId);
         Assert.Equal(ReportStatus.Draft, loaded.Status);
         Assert.Equal(0, loaded.Version);
-        Assert.Equal([10, 20, 30], loaded.ResultIds);
+        Assert.Equal([r[0], r[1], r[2]], loaded.ResultIds);
         Assert.Equal(3, await CountLinks(ctx, id));
     }
 
     [Fact]
     public async Task Revoke_increments_the_version_and_leaves_the_links_untouched()
     {
-        var report = Report.CreateDraft(NewNumber(), await NewRequestId(), [5, 4]);
+        var r = await Results(2);
+        var report = Report.CreateDraft(NewNumber(), await NewRequestId(), [r[1], r[0]]);
         report.Issue(Now, "reports/x");
         var id = await Save(report);
 
@@ -59,7 +62,7 @@ public class ReportPersistenceTests
         Assert.Equal(1, revoked.Version);
         Assert.Equal(Now, revoked.IssuedAt);
         Assert.Equal("reports/x", revoked.DocumentLocation);
-        Assert.Equal([4, 5], revoked.ResultIds);
+        Assert.Equal([r[0], r[1]], revoked.ResultIds);
         Assert.Equal(2, await CountLinks(check, id));
     }
 
@@ -67,37 +70,42 @@ public class ReportPersistenceTests
     public async Task A_second_issued_report_for_the_same_request_gives_ConflictException()
     {
         var requestId = await NewRequestId();
-        await Save(Issued(requestId));
+        var results = await Results(2);
+        await Save(Issued(requestId, results));
+        var second = Issued(requestId, results);
 
-        await Assert.ThrowsAsync<ConflictException>(() => Save(Issued(requestId)));
+        await Assert.ThrowsAsync<ConflictException>(() => Save(second));
     }
 
     [Fact]
     public async Task A_report_for_an_unknown_request_gives_ConflictException()
     {
+        var r = await Results(1); // a real result, so the conflict comes from request_id
+
         await Assert.ThrowsAsync<ConflictException>(() =>
-            Save(Report.CreateDraft(NewNumber(), int.MaxValue, [1])));
+            Save(Report.CreateDraft(NewNumber(), int.MaxValue, [r[0]])));
     }
 
     [Fact]
     public async Task After_revocation_a_new_report_can_be_issued_for_the_same_request()
     {
         var requestId = await NewRequestId();
-        var firstId = await Save(Issued(requestId));
+        var results = await Results(2);
+        var firstId = await Save(Issued(requestId, results));
         await using (var ctx = _db.NewContext())
         {
             (await Load(ctx, firstId)).Revoke();
             await UnitOfWork(ctx).SaveChanges();
         }
 
-        var secondId = await Save(Issued(requestId));
+        var secondId = await Save(Issued(requestId, results));
 
         Assert.NotEqual(firstId, secondId);
     }
 
-    private static Report Issued(int requestId)
+    private static Report Issued(int requestId, IReadOnlyList<int> results)
     {
-        var report = Report.CreateDraft(NewNumber(), requestId, [1, 2]);
+        var report = Report.CreateDraft(NewNumber(), requestId, [results[0], results[1]]);
         report.Issue(Now, "reports/x");
         return report;
     }
@@ -119,6 +127,9 @@ public class ReportPersistenceTests
 
     // report.request_id has a foreign key to analysis_request, so every report needs a real request.
     private Task<int> NewRequestId() => TestPatientPortal.CreateRequest(_db);
+
+    // report_results.result_id has a foreign key to result, so the links need real results (ids ascending).
+    private Task<IReadOnlyList<int>> Results(int count) => TestReferences.Results(_db, count);
 
     private static string NewNumber() => "RPT-" + Guid.NewGuid().ToString("N")[..12];
 }

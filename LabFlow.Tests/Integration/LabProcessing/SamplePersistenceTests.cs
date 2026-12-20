@@ -30,11 +30,12 @@ public class SamplePersistenceTests
     public async Task A_sample_is_saved_and_read_back_through_the_repository()
     {
         var employeeId = await TestEmployees.Create(_db);
+        var patientId = await TestReferences.Patient(_db);
         var barcode = NewBarcode();
         int id;
         using (var scope = Scope())
         {
-            var sample = Sample.Collect(42, "Blood", CollectedAt, employeeId, barcode, Now);
+            var sample = Sample.Collect(patientId, "Blood", CollectedAt, employeeId, barcode, Now);
             await Repository(scope).Add(sample);
             await UnitOfWork(Context(scope)).SaveChanges();
             id = sample.Id;
@@ -44,7 +45,7 @@ public class SamplePersistenceTests
         var loaded = await Repository(read).GetById(id);
 
         Assert.NotNull(loaded);
-        Assert.Equal(42, loaded.PatientId);
+        Assert.Equal(patientId, loaded.PatientId);
         Assert.Equal("Blood", loaded.SampleType);
         Assert.Equal(CollectedAt, loaded.CollectionDate);
         Assert.Equal(employeeId, loaded.CollectedByEmployeeId);
@@ -58,7 +59,7 @@ public class SamplePersistenceTests
     public async Task FindByBarcode_finds_the_sample_by_its_trimmed_barcode()
     {
         var barcode = NewBarcode();
-        var id = await Save(Sample.Collect(42, "Urine", CollectedAt, await TestEmployees.Create(_db), barcode, Now));
+        var id = await Save(Sample.Collect(await TestReferences.Patient(_db), "Urine", CollectedAt, await TestEmployees.Create(_db), barcode, Now));
 
         using var scope = Scope();
 
@@ -70,24 +71,28 @@ public class SamplePersistenceTests
     public async Task A_duplicate_barcode_is_a_conflict()
     {
         var employeeId = await TestEmployees.Create(_db);
+        var patientId = await TestReferences.Patient(_db);
         var barcode = NewBarcode();
-        await Save(Sample.Collect(1, "Blood", CollectedAt, employeeId, barcode, Now));
+        await Save(Sample.Collect(patientId, "Blood", CollectedAt, employeeId, barcode, Now));
 
+        // A real patient, so the conflict comes from the barcode, not from sample.patient_id.
         await Assert.ThrowsAsync<ConflictException>(() =>
-            Save(Sample.Collect(2, "Urine", CollectedAt, employeeId, barcode, Now)));
+            Save(Sample.Collect(patientId, "Urine", CollectedAt, employeeId, barcode, Now)));
     }
 
     [Fact]
     public async Task A_collector_that_is_not_an_employee_is_a_conflict()
     {
+        var patientId = await TestReferences.Patient(_db); // so the conflict comes from the collector
+
         await Assert.ThrowsAsync<ConflictException>(() =>
-            Save(Sample.Collect(1, "Blood", CollectedAt, int.MaxValue, NewBarcode(), Now)));
+            Save(Sample.Collect(patientId, "Blood", CollectedAt, int.MaxValue, NewBarcode(), Now)));
     }
 
     [Fact]
     public async Task A_status_change_increments_the_version_and_is_stored_as_text()
     {
-        var id = await Save(Sample.Collect(42, "Blood", CollectedAt, await TestEmployees.Create(_db), NewBarcode(), Now));
+        var id = await Save(Sample.Collect(await TestReferences.Patient(_db), "Blood", CollectedAt, await TestEmployees.Create(_db), NewBarcode(), Now));
 
         await using (var ctx = _db.NewContext())
         {

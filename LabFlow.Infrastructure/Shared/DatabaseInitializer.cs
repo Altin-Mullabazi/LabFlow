@@ -12,11 +12,11 @@ using Microsoft.Extensions.Logging;
 namespace LabFlow.Infrastructure.Shared;
 
 /// <summary>
-/// At startup, when <c>Database:InitializeOnStartup</c> is true (default false): creates the database with
-/// EnsureCreated (no migrations yet; the sequences are created with the schema) and seeds the first administrator
+/// At startup, when <c>Database:InitializeOnStartup</c> is true (default false): creates or updates the database by
+/// applying the EF Core migrations (DDD 0.8.1; the sequences come with them) and seeds the first administrator
 /// from <c>Admin:Email</c>, <c>Admin:Password</c>, <c>Admin:PersonalNumber</c> and <c>Admin:FullName</c> (DDD 0.7).
-/// EnsureCreated never drops or changes anything: on an existing database it does nothing, so the schema changes
-/// only with a new database (<c>docker compose down -v</c>). The seed is idempotent and runs in one transaction: it
+/// A database that has application tables but no migrations history was made before the migrations; it stops the
+/// startup without any change and must be recreated (<c>docker compose down -v</c>). The seed is idempotent and runs in one transaction: it
 /// never leaves an employee without an account or an account without an employee. Any failure (database not
 /// reachable, password rejected by the Identity policy) stops the startup; the password is never logged.
 /// Afterwards, only in the Development environment with <c>Database:SeedDemoData=true</c>, <see cref="DemoDataSeeder"/>
@@ -52,9 +52,7 @@ public sealed class DatabaseInitializer : IHostedService
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LabFlowDbContext>();
 
-        // Creates the schema only if the database has none; never drops or alters existing tables.
-        var created = await db.Database.EnsureCreatedAsync(cancellationToken);
-        _logger.LogInformation(created ? "Databaza u krijua." : "Databaza ekziston; skema nuk ndryshohet.");
+        await Migrate(db, cancellationToken);
 
         var email = _configuration["Admin:Email"];
         var password = _configuration["Admin:Password"];
@@ -72,6 +70,55 @@ public sealed class DatabaseInitializer : IHostedService
 
         await SeedDemoData(scope.ServiceProvider);
     }
+
+    /// <summary>The migrations history table, as created by MigrateAsync (the snake_case convention keeps its name).</summary>
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+
+    public const string CreatedBeforeMigrationsMessage =
+        "Databaza është krijuar para migrimeve. Bëj `docker compose down -v` dhe nise përsëri.";
+
+    /// <summary>
+    /// Applies the pending migrations (creating the database if it does not exist). Refuses, before changing
+    /// anything, a database with application tables but without the migrations history table.
+    /// </summary>
+    private async Task Migrate(LabFlowDbContext db, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> pending;
+        if (await db.Database.CanConnectAsync(cancellationToken))
+        {
+            // Checked in information_schema: IHistoryRepository.ExistsAsync reports true here even without the table.
+            var tables = await TableNames(db, cancellationToken);
+            if (!tables.Contains(MigrationsHistoryTable) && tables.Count > 0)
+            {
+                throw new InvalidOperationException(CreatedBeforeMigrationsMessage);
+            }
+
+            pending = tables.Contains(MigrationsHistoryTable)
+                ? (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToList()
+                : db.Database.GetMigrations().ToList(); // empty database: everything is pending
+        }
+        else
+        {
+            pending = db.Database.GetMigrations().ToList(); // the database does not exist yet
+        }
+
+        await db.Database.MigrateAsync(cancellationToken);
+        if (pending.Count == 0)
+        {
+            _logger.LogInformation("Databaza është e përditësuar; asnjë migrim i ri.");
+        }
+        else
+        {
+            _logger.LogInformation("Migrimet u zbatuan: {Migrations}.", string.Join(", ", pending));
+        }
+    }
+
+    /// <summary>Tables of the current schema (public), whatever created them.</summary>
+    private static Task<List<string>> TableNames(LabFlowDbContext db, CancellationToken cancellationToken) =>
+        db.Database.SqlQuery<string>($"""
+            SELECT table_name::text AS "Value" FROM information_schema.tables
+            WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
+            """).ToListAsync(cancellationToken);
 
     /// <summary>Development only, with Database:SeedDemoData=true; logs one line, and only when it created data.</summary>
     private async Task SeedDemoData(IServiceProvider services)

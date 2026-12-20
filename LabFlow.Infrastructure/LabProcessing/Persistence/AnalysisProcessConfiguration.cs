@@ -8,8 +8,9 @@ namespace LabFlow.Infrastructure.LabProcessing.Persistence;
 /// <summary>
 /// Maps <see cref="AnalysisProcess"/> to <c>analysis_process</c>; the status is stored as text (enum → string
 /// convention). <c>sample_id</c> and <c>employee_id</c> have foreign keys (same module); <c>requested_analysis_id</c>
-/// is a plain reference to the Patient Portal module, without a foreign key. At most one open process per
-/// requested analysis (filtered unique index).
+/// is a plain domain reference to the Patient Portal module (only an int id); its foreign key to
+/// <c>requested_analysis</c> is declared in Infrastructure.Shared.CrossModuleForeignKeys. At most one open process
+/// per requested analysis (filtered unique index).
 /// </summary>
 public class AnalysisProcessConfiguration : IEntityTypeConfiguration<AnalysisProcess>
 {

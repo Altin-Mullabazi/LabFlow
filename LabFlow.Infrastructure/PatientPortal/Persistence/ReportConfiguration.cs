@@ -8,9 +8,10 @@ namespace LabFlow.Infrastructure.PatientPortal.Persistence;
 /// <summary>
 /// Maps <see cref="Report"/> to <c>report</c> and its <see cref="ReportResult"/> links to <c>report_results</c>
 /// (DDD 0.5.3). The links are a plain dependent entity reached only through the private field <c>_resultLinks</c>,
-/// not an owned type, so <c>result_id</c> can later get a foreign key to <c>result</c>.
+/// not an owned type, so <c>result_id</c> can have a foreign key to <c>result</c>.
 /// <c>request_id</c> has a foreign key to <c>analysis_request</c> (Restrict), so a request with reports cannot be
-/// deleted. The foreign key from <c>result_id</c> to <c>result</c> is added when that table exists.
+/// deleted. <c>result_id</c> is a plain domain reference to the Lab Processing module (only an int id); its foreign
+/// key to <c>result</c> is declared in Infrastructure.Shared.CrossModuleForeignKeys.
 /// </summary>
 public class ReportConfiguration : IEntityTypeConfiguration<Report>
 {

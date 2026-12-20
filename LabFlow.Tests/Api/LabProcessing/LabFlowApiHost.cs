@@ -5,6 +5,7 @@ using LabFlow.Api.Composition;
 using LabFlow.Api.Controllers.LabProcessing;
 using LabFlow.Api.Middleware;
 using LabFlow.Api.Security;
+using LabFlow.Application.PatientPortal.Ports;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Domain.LabProcessing.Enums;
 using LabFlow.Domain.PatientPortal.Entities;
@@ -27,11 +28,14 @@ namespace LabFlow.Tests.Api.LabProcessing;
 /// <summary>
 /// The API on a local port with the real composition root (AddLabFlow) on the PostgreSQL fixture, real staff accounts
 /// and tokens from the login endpoint. The pipeline mirrors Program.cs (UseExceptionHandler, UseAuthorization,
-/// MapControllers).
+/// MapControllers). An optional <see cref="ISmsSender"/> replaces the real one, so a test can read the codes sent.
 /// </summary>
 internal sealed class LabFlowApiHost : IAsyncDisposable
 {
     public const string Password = "Correct-Pass-1";
+
+    /// <summary>The signing key of the host's staff and patient tokens.</summary>
+    public const string JwtKey = "test-only-signing-key-0123456789-abcdefghij";
 
     private readonly PostgreSqlFixture _db;
     private readonly WebApplication _app;
@@ -45,19 +49,23 @@ internal sealed class LabFlowApiHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public static async Task<LabFlowApiHost> Start(PostgreSqlFixture db)
+    public static async Task<LabFlowApiHost> Start(PostgreSqlFixture db, ISmsSender? smsSender = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:LabFlow"] = db.ConnectionString,
-            ["Jwt:Key"] = "test-only-signing-key-0123456789-abcdefghij"
+            ["Jwt:Key"] = JwtKey
         });
         builder.Services.AddControllers().AddApplicationPart(typeof(SamplesController).Assembly);
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<HttpExceptionHandler>();
         builder.Services.AddLabFlow(builder.Configuration);
+        if (smsSender is not null)
+        {
+            builder.Services.AddSingleton(smsSender);
+        }
 
         var app = builder.Build();
         app.UseExceptionHandler();
