@@ -197,6 +197,7 @@ public class EndpointAuthorizationTests : IAsyncLifetime
             a => new VerifyOtpBody(a.FreshPatient.PersonalNumber, a.FreshPatient.LastCode())),
         new("GET api/portal/reports", Access.Patient, [], (_, _) => "/api/portal/reports"),
         new("GET api/portal/reports/{id:int}", Access.Patient, [], (_, _) => $"/api/portal/reports/{Missing}"),
+        new("GET api/portal/requests", Access.Patient, [], (_, _) => "/api/portal/requests"),
     ];
 
     [Fact]
