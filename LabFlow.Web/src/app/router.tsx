@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { PortalPage } from '../features/portal/pages/PortalPage'
+import { OverviewPage } from '../features/portal/pages/OverviewPage'
 import { ReportDetailPage } from '../features/portal/pages/ReportDetailPage'
 import { ReportsPage } from '../features/portal/pages/ReportsPage'
 import { RequestsPage } from '../features/portal/pages/RequestsPage'
@@ -42,7 +43,7 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'portal', element: <PortalPage /> },
+      { path: 'portal/login', element: <PortalPage /> },
       {
         path: 'portal',
         element: (
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
           </RequirePatient>
         ),
         children: [
+          { index: true, element: <OverviewPage /> },
           { path: 'reports', element: <ReportsPage /> },
           { path: 'reports/:id', element: <ReportDetailPage /> },
           { path: 'requests', element: <RequestsPage /> },

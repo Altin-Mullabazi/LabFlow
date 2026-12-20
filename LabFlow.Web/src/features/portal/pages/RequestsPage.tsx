@@ -26,7 +26,7 @@ export function RequestsPage() {
   useEffect(() => {
     const token = getToken()
     if (!token) {
-      navigate('/portal', { replace: true, state: expiredState })
+      navigate('/portal/login', { replace: true, state: expiredState })
       return
     }
     const controller = new AbortController()
@@ -36,7 +36,7 @@ export function RequestsPage() {
         if (controller.signal.aborted) return
         if (e instanceof ApiError && e.status === 401) {
           clearSession()
-          navigate('/portal', { replace: true, state: expiredState })
+          navigate('/portal/login', { replace: true, state: expiredState })
           return
         }
         setState({ kind: 'error' })

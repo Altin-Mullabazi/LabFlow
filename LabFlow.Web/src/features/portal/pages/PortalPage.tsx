@@ -48,7 +48,7 @@ export function PortalPage() {
     if (step === 2) codeInput.current?.focus()
   }, [step])
 
-  if (isLoggedIn()) return <Navigate to="/portal/reports" replace />
+  if (isLoggedIn()) return <Navigate to="/portal" replace />
 
   async function sendCode() {
     const number = personalNumber.trim()
@@ -84,7 +84,7 @@ export function PortalPage() {
     try {
       const auth = await verifyOtp(personalNumber, trimmed)
       saveSession(auth.accessToken, auth.expiresAtUtc)
-      navigate('/portal/reports', { replace: true })
+      navigate('/portal', { replace: true })
     } catch (e) {
       setError(errorMessage(e))
       setPending(false)

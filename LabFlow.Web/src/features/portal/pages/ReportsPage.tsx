@@ -21,7 +21,7 @@ export function ReportsPage() {
   useEffect(() => {
     const token = getToken()
     if (!token) {
-      navigate('/portal', { replace: true, state: expiredState })
+      navigate('/portal/login', { replace: true, state: expiredState })
       return
     }
     const controller = new AbortController()
@@ -31,7 +31,7 @@ export function ReportsPage() {
         if (controller.signal.aborted) return
         if (e instanceof ApiError && e.status === 401) {
           clearSession()
-          navigate('/portal', { replace: true, state: expiredState })
+          navigate('/portal/login', { replace: true, state: expiredState })
           return
         }
         setState({ kind: 'error' })
@@ -75,7 +75,11 @@ export function ReportsPage() {
       )}
 
       {state.kind === 'ready' && state.reports.length > 0 && (
-        <div className="table-wrap table-cards-wrap">
+        <>
+          <p className="list-summary">
+            {state.reports.length} raporte · i fundit më {formatDateTime(state.reports[0]?.issuedAt ?? null)}
+          </p>
+          <div className="table-wrap table-cards-wrap">
           <table className="table table-cards">
             <thead>
               <tr>
@@ -102,7 +106,8 @@ export function ReportsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </section>
   )

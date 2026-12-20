@@ -6,6 +6,7 @@ import { ReportsPage } from './ReportsPage'
 let m: Mounted
 const routes = [
   { path: '/portal', element: <Where /> },
+  { path: '/portal/login', element: <Where /> },
   { path: '/portal/reports', element: <ReportsPage /> },
 ]
 
@@ -54,10 +55,10 @@ describe('ReportsPage', () => {
     await vi.waitFor(() => expect(m.container.textContent).toContain('Nuk keni raporte të gatshme.'))
   })
 
-  it('clears the session and redirects to /portal on 401', async () => {
+  it('clears the session and redirects to /portal/login on 401', async () => {
     stubFetch(new Response(null, { status: 401 }))
     await renderRoutes(m, routes, '/portal/reports')
-    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal expired'))
+    await vi.waitFor(() => expect(m.container.textContent).toBe('/portal/login expired'))
     expect(getToken()).toBeNull()
   })
 

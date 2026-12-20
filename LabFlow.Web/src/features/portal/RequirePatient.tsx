@@ -11,11 +11,11 @@ export function RequirePatient({ children }: { children: ReactNode }) {
     if (expiry === null) return
     const timer = window.setTimeout(() => {
       clearSession()
-      navigate('/portal', { replace: true, state: expiredState })
+      navigate('/portal/login', { replace: true, state: expiredState })
     }, Math.max(0, expiry - Date.now()))
     return () => window.clearTimeout(timer)
   }, [expiry, navigate])
 
-  if (expiry === null) return <Navigate to="/portal" replace />
+  if (expiry === null) return <Navigate to="/portal/login" replace />
   return <>{children}</>
 }

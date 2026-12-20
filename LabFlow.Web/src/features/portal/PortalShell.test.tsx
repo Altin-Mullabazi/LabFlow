@@ -7,6 +7,7 @@ import { button, inFifteenMinutes, mount, renderRoutes, unmount, Where, type Mou
 let m: Mounted
 const routes = [
   { path: '/portal', element: <Where /> },
+  { path: '/portal/login', element: <Where /> },
   {
     path: '/portal',
     element: <PortalShell />,
@@ -33,6 +34,7 @@ describe('PortalShell', () => {
 
     const tabs = [...m.container.querySelectorAll('nav a')]
     expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Përmbledhje', '/portal'],
       ['Raportet e mia', '/portal/reports'],
       ['Analizat e mia', '/portal/requests'],
     ])
@@ -40,16 +42,16 @@ describe('PortalShell', () => {
     expect(m.container.textContent).toContain('requests page')
     expect(m.container.textContent).toContain('Portali i pacientit')
 
-    await act(async () => (tabs[0] as HTMLAnchorElement).click())
+    await act(async () => (tabs[1] as HTMLAnchorElement).click())
     expect(m.container.textContent).toContain('reports page')
   })
 
-  it('"Dil" clears the session and goes to /portal', async () => {
+  it('"Dil" clears the session and goes to /portal/login', async () => {
     await renderRoutes(m, routes, '/portal/reports')
 
     await act(async () => button(m.container, 'Dil').click())
 
     expect(getToken()).toBeNull()
-    expect(m.container.textContent).toBe('/portal')
+    expect(m.container.textContent).toBe('/portal/login')
   })
 })
