@@ -1,0 +1,96 @@
+/* Sample screens: barcode search, sample facts, the large barcode and the printable label. Theme variables only. */
+
+.sample-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sample-search .input {
+  flex: 1 1 220px;
+}
+
+.sample-patient {
+  font-weight: var(--weight-semibold);
+}
+
+.sample-barcode {
+  font-family: var(--font-mono);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
+.sample-code {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+.sample-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.sample-facts dt,
+.sample-label-facts dt {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.sample-facts dd,
+.sample-label-facts dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+/* Printable label: its own page, without the site header and footer. */
+.label-page {
+  max-width: 420px;
+  margin: var(--space-5) auto;
+  padding: 0 var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sample-label {
+  padding: var(--space-4);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sample-label-barcode {
+  font-family: var(--font-mono);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.1em;
+  text-align: center;
+  word-break: break-all;
+}
+
+.sample-label-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+@media print {
+  .label-tools {
+    display: none;
+  }
+
+  .label-page {
+    margin: 0;
+    padding: 0;
+  }
+
+  .sample-label {
+    border-color: currentColor;
+  }
+}

@@ -49,6 +49,7 @@ describe('StaffLayout', () => {
     expect(m.container.textContent).toContain('Teknik')
     expect(links()).toEqual([
       ['Ballina', '/staff'],
+      ['Mostrat', '/staff/samples'],
       ['Lista e punës', '/staff/worklist'],
     ])
     expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Lista e punës')
@@ -58,11 +59,11 @@ describe('StaffLayout', () => {
   it('shows every item to an administrator and only the open ones to a lab employee', async () => {
     saveProfile(testProfile({ role: 'Administrator' }))
     await renderRoutes(m, routes, '/staff')
-    expect(links().map(([label]) => label)).toEqual(['Ballina', 'Punonjësit', 'Lista e punës'])
+    expect(links().map(([label]) => label)).toEqual(['Ballina', 'Mostrat', 'Punonjësit', 'Lista e punës'])
     expect(m.container.textContent).toContain('Administrator')
     expect(m.container.querySelector('nav a[aria-current=page]')?.textContent).toBe('Ballina')
 
-    expect(navItemsFor('LabEmployee').map((i) => i.label)).toEqual(['Ballina'])
+    expect(navItemsFor('LabEmployee').map((i) => i.label)).toEqual(['Ballina', 'Mostrat'])
     expect(navItemsFor(null).map((i) => i.label)).toEqual(['Ballina'])
   })
 
