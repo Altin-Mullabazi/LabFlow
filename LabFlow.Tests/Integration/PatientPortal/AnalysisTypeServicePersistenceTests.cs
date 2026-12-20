@@ -8,6 +8,7 @@ using LabFlow.Domain.PatientPortal.Entities;
 using LabFlow.Infrastructure.PatientPortal;
 using LabFlow.Infrastructure.Shared;
 using LabFlow.Tests.Application.LabProcessing;
+using LabFlow.Tests.Application.PatientPortal;
 using LabFlow.Tests.Integration.Concurrency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,7 @@ public class AnalysisTypeServicePersistenceTests
         services.AddScoped<LabFlowDbContext>(_ => db.NewContext());
         services.AddScoped<IUnitOfWork>(sp => UnitOfWork((TestDbContext)sp.GetRequiredService<LabFlowDbContext>()));
         services.AddSingleton<ICurrentUser>(FakeCurrentUser.Staff(AdminId, Roles.Administrator));
+        services.AddSingleton<IClock>(new MovableClock(DateTime.UtcNow));
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddPatientPortalApplication();
         services.AddPatientPortalInfrastructure();
