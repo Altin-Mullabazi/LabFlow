@@ -23,16 +23,19 @@ internal sealed class Journal
 internal sealed class FakeCurrentUser : ICurrentUser
 {
     private readonly UserKind? _kind;
+    private readonly HashSet<string> _permissions;
 
-    private FakeCurrentUser(UserKind? kind, int? employeeId, int? patientId, string? role)
+    private FakeCurrentUser(UserKind? kind, int? employeeId, int? patientId, string? role, params string[] permissions)
     {
         _kind = kind;
         EmployeeId = employeeId;
         PatientId = patientId;
         Role = role;
+        _permissions = permissions.ToHashSet(StringComparer.Ordinal);
     }
 
-    public static FakeCurrentUser Staff(int employeeId, string role) => new(UserKind.Staff, employeeId, null, role);
+    public static FakeCurrentUser Staff(int employeeId, string role, params string[] permissions) =>
+        new(UserKind.Staff, employeeId, null, role, permissions);
 
     public static FakeCurrentUser Patient(int patientId) => new(UserKind.Patient, null, patientId, null);
 
@@ -47,7 +50,7 @@ internal sealed class FakeCurrentUser : ICurrentUser
 
     public string? Role { get; }
 
-    public bool HasPermission(string name) => false;
+    public bool HasPermission(string name) => _permissions.Contains(name);
 }
 
 internal sealed class FixedClock(DateTime utcNow) : IClock
@@ -313,10 +316,12 @@ internal sealed class FakeEmployeeRepository : IEmployeeRepository, IFakeStore
 
     public List<Employee> Saved { get; } = [];
 
-    public Employee Seed(int id, EmployeeRole role, string? email = null, string? personalNumber = null)
+    public Employee Seed(int id, EmployeeRole role, string? email = null, string? personalNumber = null,
+        string fullName = "Test Employee", string? specialization = null)
     {
         var employee = Ids.Set(
-            Employee.Create(personalNumber ?? $"{id:D10}", "Test Employee", email ?? $"employee{id}@labflow.test", role), id);
+            Employee.Create(personalNumber ?? $"{id:D10}", fullName, email ?? $"employee{id}@labflow.test", role,
+                specialization), id);
         Saved.Add(employee);
         return employee;
     }
@@ -354,10 +359,16 @@ internal sealed class FakeRequestedAnalysisQuery : IRequestedAnalysisQuery
 {
     public Dictionary<int, RequestedAnalysisInfo> Items { get; } = [];
 
+    /// <summary>Adds a requested analysis; its analysis type code and name are "A{id}" and "Analysis {id}".</summary>
     public void Add(int id, int patientId, string requiredSampleType,
         RequestedAnalysisStatusInfo status = RequestedAnalysisStatusInfo.SampleReceived,
         AnalysisPriorityInfo priority = AnalysisPriorityInfo.Routine) =>
-        Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, priority, status);
+        Items[id] = new RequestedAnalysisInfo(id, 1, patientId, 1, requiredSampleType, priority, status,
+            Code(id), Name(id));
+
+    public static string Code(int requestedAnalysisId) => $"A{requestedAnalysisId}";
+
+    public static string Name(int requestedAnalysisId) => $"Analysis {requestedAnalysisId}";
 
     /// <summary>The id lists passed to <see cref="GetRequestedAnalyses"/>, one per call.</summary>
     public List<IReadOnlyCollection<int>> BatchCalls { get; } = [];

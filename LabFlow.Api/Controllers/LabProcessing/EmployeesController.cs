@@ -27,8 +27,9 @@ public sealed record ChangeRoleBody(
 public sealed record SetPermissionBody(string Permission, bool Granted);
 
 /// <summary>
-/// Staff administration (M2). Any staff member gets past the policy; only administrators are allowed, which
-/// <see cref="EmployeeService"/> checks, and its exceptions are turned into HTTP responses by HttpExceptionHandler.
+/// Staff administration (M2). Any staff member gets past the policy; <see cref="EmployeeService"/> checks the role
+/// (administrators only, except api/employees/me for every staff role and api/employees/technicians for LabEmployee
+/// and Administrator), and its exceptions are turned into HTTP responses by HttpExceptionHandler.
 /// The worklist of an employee (api/employees/{employeeId}/worklist) is served by AnalysisProcessesController.
 /// </summary>
 [ApiController]
@@ -55,6 +56,15 @@ public sealed class EmployeesController : ControllerBase
     [HttpGet("api/employees")]
     public async Task<ActionResult<IReadOnlyList<EmployeeDetail>>> ListEmployees() =>
         Ok(await _employees.ListEmployees());
+
+    /// <summary>The caller's own profile; "me" never matches {id:int}.</summary>
+    [HttpGet("api/employees/me")]
+    public async Task<ActionResult<MyProfile>> GetMyProfile() =>
+        Ok(await _employees.GetMyProfile());
+
+    [HttpGet("api/employees/technicians")]
+    public async Task<ActionResult<IReadOnlyList<TechnicianItem>>> ListActiveTechnicians() =>
+        Ok(await _employees.ListActiveTechnicians());
 
     [HttpGet("api/employees/{id:int}")]
     public async Task<ActionResult<EmployeeDetail>> GetEmployee(int id) =>

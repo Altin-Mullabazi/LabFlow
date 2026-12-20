@@ -11,7 +11,8 @@ using LabFlow.Domain.Shared;
 namespace LabFlow.Application.LabProcessing.Services;
 
 /// <summary>
-/// Employees and their login accounts (DDD 2.4, 2.11, 0.7); every operation requires an Administrator.
+/// Employees and their login accounts (DDD 2.4, 2.11, 0.7); every operation requires an Administrator, except
+/// <see cref="GetMyProfile"/> (any staff role) and <see cref="ListActiveTechnicians"/> (LabEmployee or Administrator).
 /// The account store saves its own changes at once (Identity's UserManager), on the same database connection as the
 /// unit of work, so account changes run inside <see cref="IUnitOfWork.InTransaction"/> together with the employee row
 /// and the audit row: either all are stored or none.
@@ -19,6 +20,8 @@ namespace LabFlow.Application.LabProcessing.Services;
 public sealed class EmployeeService
 {
     private static readonly string[] AdministratorRole = [Roles.Administrator];
+    private static readonly string[] AllStaffRoles = [Roles.LabEmployee, Roles.Technician, Roles.Administrator];
+    private static readonly string[] AssigningRoles = [Roles.LabEmployee, Roles.Administrator];
 
     /// <summary>The names of all permissions: the constants of <see cref="Permissions"/>.</summary>
     private static readonly IReadOnlySet<string> KnownPermissions = typeof(Permissions)
@@ -199,6 +202,47 @@ public sealed class EmployeeService
         }
 
         return details;
+    }
+
+    /// <summary>
+    /// The profile of the caller. The role and the permissions are those of <see cref="ICurrentUser"/>, which are
+    /// read from the account on every request; the token carries only the employee id. No side effects.
+    /// </summary>
+    public async Task<MyProfile> GetMyProfile()
+    {
+        var callerEmployeeId = StaffRoleGuard.Require(_currentUser, AllStaffRoles);
+
+        var employee = await RequireEmployee(callerEmployeeId);
+        var permissions = KnownPermissions
+            .Where(_currentUser.HasPermission)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        return new MyProfile(
+            callerEmployeeId, employee.FullName, employee.Email, _currentUser.Role!, employee.Specialization, permissions);
+    }
+
+    /// <summary>
+    /// The technicians with an active account, by full name (then id), for assigning analyses. The account state is
+    /// read once per technician, as in <see cref="ListEmployees"/>. No side effects.
+    /// </summary>
+    public async Task<IReadOnlyList<TechnicianItem>> ListActiveTechnicians()
+    {
+        StaffRoleGuard.Require(_currentUser, AssigningRoles);
+
+        var technicians = new List<TechnicianItem>();
+        foreach (var employee in (await _employees.List()).Where(e => e.Role == EmployeeRole.Technician))
+        {
+            if (await _accounts.GetAccountState(employee.Id) is { IsActive: true })
+            {
+                technicians.Add(new TechnicianItem(employee.Id, employee.FullName, employee.Specialization));
+            }
+        }
+
+        return technicians
+            .OrderBy(t => t.FullName, StringComparer.InvariantCultureIgnoreCase)
+            .ThenBy(t => t.EmployeeId)
+            .ToList();
     }
 
     private async Task SetActive(int employeeId, bool isActive, string auditAction)

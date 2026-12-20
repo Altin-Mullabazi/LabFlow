@@ -111,13 +111,22 @@ internal sealed class LabFlowApiHost : IAsyncDisposable
     /// <summary>A patient with an open request for one Routine Blood analysis, requested shortly before now.</summary>
     public async Task<(int PatientId, int RequestedAnalysisId)> RequestWithOneBloodAnalysis()
     {
+        var (patientId, requestedAnalysisId, _, _) = await RequestWithOneBloodAnalysisOfType();
+        return (patientId, requestedAnalysisId);
+    }
+
+    /// <summary>Like <see cref="RequestWithOneBloodAnalysis"/>, with the code and name of the new analysis type.</summary>
+    public async Task<(int PatientId, int RequestedAnalysisId, string TypeCode, string TypeName)> RequestWithOneBloodAnalysisOfType()
+    {
         var patientId = await TestPatientPortal.CreatePatient(_db);
-        var typeId = await TestPatientPortal.CreateAnalysisType(_db);
+        var type = AnalysisType.Create(TestPatientPortal.NewCode(), "Complete blood count", "Differential", "Blood", 30);
         await using var ctx = _db.NewContext();
-        var request = AnalysisRequest.Create(patientId, DateTime.UtcNow.AddHours(-2), "", [(typeId, Priority.Routine)]);
+        ctx.Add(type);
+        await UnitOfWork(ctx).SaveChanges();
+        var request = AnalysisRequest.Create(patientId, DateTime.UtcNow.AddHours(-2), "", [(type.Id, Priority.Routine)]);
         ctx.Add(request);
         await UnitOfWork(ctx).SaveChanges();
-        return (patientId, request.Items.Single().Id);
+        return (patientId, request.Items.Single().Id, type.Code, type.Name);
     }
 
     public async Task<T> Get<T>(string path, string token)

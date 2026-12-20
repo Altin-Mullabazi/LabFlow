@@ -101,7 +101,7 @@ public class LabProcessingControllersTests : IAsyncLifetime
     {
         var labEmployee = await Login(EmployeeRole.LabEmployee);
         var technician = await Login(EmployeeRole.Technician);
-        var (patientId, requestedAnalysisId) = await RequestWithOneBloodAnalysis();
+        var (patientId, requestedAnalysisId, typeCode, typeName) = await _api.RequestWithOneBloodAnalysisOfType();
 
         // Register and receive the sample.
         var register = await Send("POST", "/api/samples", labEmployee.Token,
@@ -128,7 +128,7 @@ public class LabProcessingControllersTests : IAsyncLifetime
         Assert.Equal(409, (await Problem(again)).Status);
 
         var worklist = await Get<List<WorklistItem>>($"/api/employees/{technician.EmployeeId}/worklist", technician.Token);
-        Assert.Equal([new WorklistItem(processId, sampleId, requestedAnalysisId, "Assigned", "Routine")], worklist);
+        Assert.Equal([new WorklistItem(processId, sampleId, requestedAnalysisId, "Assigned", "Routine", typeCode, typeName)], worklist);
 
         // The technician starts the process and records the result.
         Assert.Equal(HttpStatusCode.NoContent,
@@ -143,6 +143,7 @@ public class LabProcessingControllersTests : IAsyncLifetime
         Assert.Equal(processId, process.ProcessId);
         Assert.Equal("Completed", process.Status);
         Assert.Equal("Entered", process.ResultStatus);
+        Assert.Equal((typeCode, typeName), (process.AnalysisTypeCode, process.AnalysisTypeName));
 
         Assert.Empty(await Get<List<WorklistItem>>($"/api/employees/{technician.EmployeeId}/worklist?page=1&pageSize=20", technician.Token));
     }

@@ -118,7 +118,10 @@ public class EndpointAuthorizationTests : IAsyncLifetime
         new("GET api/employees/{employeeId:int}/worklist", Access.Staff, AllRoles,
             (_, caller) => $"/api/employees/{(caller == 0 ? Missing : caller)}/worklist"),
 
-        // Employees (EmployeeService): Administrator only.
+        // Employees (EmployeeService): Administrator only, except the caller's own profile (every role) and the list
+        // of active technicians (LabEmployee and Administrator, who assign analyses).
+        Staff("GET api/employees/me", AllRoles, "/api/employees/me"),
+        Staff("GET api/employees/technicians", LabOrAdmin, "/api/employees/technicians"),
         Staff("POST api/employees", Admin, "/api/employees", _ => new CreateEmployeeBody(
             TestEmployees.NewPersonalNumber(), "Matrix Employee", TestEmployees.NewEmail(), EmployeeRole.Technician, null)),
         Staff("GET api/employees", Admin, "/api/employees"),

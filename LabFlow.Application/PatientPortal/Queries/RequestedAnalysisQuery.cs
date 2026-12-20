@@ -52,7 +52,9 @@ internal sealed class RequestedAnalysisQuery : IRequestedAnalysisQuery
                 f.Item.AnalysisTypeId,
                 types[f.Item.AnalysisTypeId].RequiredSampleType,
                 ToInfo(f.Item.Priority),
-                ToInfo(f.Item.Status)))
+                ToInfo(f.Item.Status),
+                types[f.Item.AnalysisTypeId].Code,
+                types[f.Item.AnalysisTypeId].Name))
             .ToList();
     }
 

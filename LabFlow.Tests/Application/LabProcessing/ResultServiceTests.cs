@@ -334,7 +334,7 @@ public class ResultServiceTests
 
         var items = await AsTechnician(Validator).GetPendingValidation(1, 10);
 
-        Assert.Equal([new(900, 70, 11, "5.4", "mmol/L", "3.9-5.6", "Normal")], items);
+        Assert.Equal([new(900, 70, 11, "5.4", "mmol/L", "3.9-5.6", "Normal", "A11", "Analysis 11")], items);
         Assert.Empty(_audit.Entries);
         Assert.Equal(0, _unitOfWork.Saves);
     }
@@ -351,6 +351,23 @@ public class ResultServiceTests
         var items = await AsTechnician(Validator).GetPendingValidation(1, 10);
 
         Assert.Equal([900, 902], items.Select(i => i.ResultId));
+        var call = Assert.Single(_requestedAnalyses.BatchCalls);
+        Assert.Equal([11, 12, 13], call.Order());
+    }
+
+    [Fact]
+    public async Task GetPendingValidation_takes_the_analysis_type_names_from_one_batch_call_and_shows_unknown_as_a_question_mark()
+    {
+        SeedCompleted(id: 70, resultId: 900, requestedAnalysisId: 11);
+        SeedCompleted(id: 71, resultId: 901, requestedAnalysisId: 12);
+        SeedCompleted(id: 72, resultId: 902, requestedAnalysisId: 13); // unknown to the Patient Portal
+        _requestedAnalyses.Add(12, PatientId, "Urine");
+
+        var items = await AsTechnician(Validator).GetPendingValidation(1, 10);
+
+        Assert.Equal(
+            [(900, "A11", "Analysis 11"), (901, "A12", "Analysis 12"), (902, "?", "?")],
+            items.Select(i => (i.ResultId, i.AnalysisTypeCode, i.AnalysisTypeName)));
         var call = Assert.Single(_requestedAnalyses.BatchCalls);
         Assert.Equal([11, 12, 13], call.Order());
     }

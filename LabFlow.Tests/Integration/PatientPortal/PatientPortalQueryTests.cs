@@ -57,8 +57,9 @@ public class PatientPortalQueryTests
     public async Task GetRequestedAnalysis_returns_one_analysis_with_its_request_patient_and_sample_type()
     {
         var patientId = await TestPatientPortal.CreatePatient(_db);
-        var cbc = await CreateType("Blood");
-        var urine = await CreateType("Urine");
+        var cbc = (await CreateType("Blood")).Id;
+        var urineType = await CreateType("Urine", "Urinaliza");
+        var urine = urineType.Id;
         var request = AnalysisRequest.Create(patientId, Now, "", [(cbc, Priority.Routine), (urine, Priority.Urgent)]);
         request.MarkSampleReceived([urine]);
         await Save(request);
@@ -69,7 +70,7 @@ public class PatientPortalQueryTests
 
         Assert.Equal(
             new RequestedAnalysisInfo(urineItem.Id, request.Id, patientId, urine, "Urine",
-                AnalysisPriorityInfo.Urgent, RequestedAnalysisStatusInfo.SampleReceived),
+                AnalysisPriorityInfo.Urgent, RequestedAnalysisStatusInfo.SampleReceived, urineType.Code, "Urinaliza"),
             info);
         Assert.Null(await AnalysisQuery(scope).GetRequestedAnalysis(int.MaxValue));
     }
@@ -79,8 +80,10 @@ public class PatientPortalQueryTests
     {
         var firstPatient = await TestPatientPortal.CreatePatient(_db);
         var secondPatient = await TestPatientPortal.CreatePatient(_db);
-        var blood = await CreateType("Blood");
-        var serum = await CreateType("Serum");
+        var bloodType = await CreateType("Blood", "Hemogrami");
+        var serumType = await CreateType("Serum", "Glukoza");
+        var blood = bloodType.Id;
+        var serum = serumType.Id;
         var first = AnalysisRequest.Create(firstPatient, Now, "", [(blood, Priority.Routine), (serum, Priority.Urgent)]);
         await Save(first);
         var second = AnalysisRequest.Create(secondPatient, Now, "", [(serum, Priority.Routine), (blood, Priority.Routine)]);
@@ -97,11 +100,11 @@ public class PatientPortalQueryTests
         Assert.Equal(
         [
             new RequestedAnalysisInfo(firstBlood.Id, first.Id, firstPatient, blood, "Blood",
-                AnalysisPriorityInfo.Routine, RequestedAnalysisStatusInfo.Requested),
+                AnalysisPriorityInfo.Routine, RequestedAnalysisStatusInfo.Requested, bloodType.Code, "Hemogrami"),
             new RequestedAnalysisInfo(firstSerum.Id, first.Id, firstPatient, serum, "Serum",
-                AnalysisPriorityInfo.Urgent, RequestedAnalysisStatusInfo.Requested),
+                AnalysisPriorityInfo.Urgent, RequestedAnalysisStatusInfo.Requested, serumType.Code, "Glukoza"),
             new RequestedAnalysisInfo(secondSerum.Id, second.Id, secondPatient, serum, "Serum",
-                AnalysisPriorityInfo.Routine, RequestedAnalysisStatusInfo.Requested),
+                AnalysisPriorityInfo.Routine, RequestedAnalysisStatusInfo.Requested, serumType.Code, "Glukoza"),
         ], infos);
         Assert.Empty(await AnalysisQuery(scope).GetRequestedAnalyses([]));
         Assert.Empty(await AnalysisQuery(scope).GetRequestedAnalyses([int.MaxValue]));
@@ -114,11 +117,11 @@ public class PatientPortalQueryTests
         Assert.Equal(Enum.GetNames<RequestedAnalysisStatus>(), Enum.GetNames<RequestedAnalysisStatusInfo>());
     }
 
-    private async Task<int> CreateType(string sampleType)
+    private async Task<AnalysisType> CreateType(string sampleType, string name = "Analysis")
     {
-        var type = AnalysisType.Create(TestPatientPortal.NewCode(), "Analysis", "Description", sampleType, 30);
+        var type = AnalysisType.Create(TestPatientPortal.NewCode(), name, "Description", sampleType, 30);
         await Save(type);
-        return type.Id;
+        return type;
     }
 
     private async Task Save(object aggregate)

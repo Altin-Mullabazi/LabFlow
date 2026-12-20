@@ -18,6 +18,9 @@ public sealed class ResultService
 {
     public const int MaxPageSize = 100;
 
+    /// <summary>The analysis type code and name shown when the Patient Portal does not know the requested analysis.</summary>
+    private const string UnknownAnalysisType = "?";
+
     private static readonly string[] TechnicianRole = [Roles.Technician];
 
     private readonly IAnalysisProcessRepository _processes;
@@ -115,17 +118,17 @@ public sealed class ResultService
         }
 
         // One call for the whole page (no N+1).
-        var cancelled = (await _requestedAnalyses.GetRequestedAnalyses(
+        var infos = (await _requestedAnalyses.GetRequestedAnalyses(
                 processes.Select(p => p.RequestedAnalysisId).Distinct().ToList()))
-            .Where(i => i.Status == RequestedAnalysisStatusInfo.Cancelled)
-            .Select(i => i.RequestedAnalysisId)
-            .ToHashSet();
+            .ToDictionary(i => i.RequestedAnalysisId);
 
         return processes
-            .Where(p => !cancelled.Contains(p.RequestedAnalysisId))
-            .Select(p => new PendingResultItem(
-                p.Result!.Id, p.Id, p.RequestedAnalysisId, p.Result.Value, p.Result.Unit, p.Result.NormalRange,
-                p.Result.Interpretation))
+            .Select(p => (Process: p, Info: infos.GetValueOrDefault(p.RequestedAnalysisId)))
+            .Where(x => x.Info?.Status != RequestedAnalysisStatusInfo.Cancelled)
+            .Select(x => new PendingResultItem(
+                x.Process.Result!.Id, x.Process.Id, x.Process.RequestedAnalysisId, x.Process.Result.Value,
+                x.Process.Result.Unit, x.Process.Result.NormalRange, x.Process.Result.Interpretation,
+                x.Info?.AnalysisTypeCode ?? UnknownAnalysisType, x.Info?.AnalysisTypeName ?? UnknownAnalysisType))
             .ToList();
     }
 

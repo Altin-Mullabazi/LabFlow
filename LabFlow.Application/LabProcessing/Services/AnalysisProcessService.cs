@@ -20,6 +20,9 @@ public sealed class AnalysisProcessService
 {
     private static readonly string[] ManageRoles = [Roles.LabEmployee, Roles.Administrator];
     private static readonly string[] StartRoles = [Roles.Technician];
+    /// <summary>The analysis type code and name shown when the Patient Portal does not know the requested analysis.</summary>
+    private const string UnknownAnalysisType = "?";
+
     private static readonly string[] ReadRoles = [Roles.LabEmployee, Roles.Technician, Roles.Administrator];
 
     public const int MaxPageSize = 100;
@@ -160,7 +163,17 @@ public sealed class AnalysisProcessService
 
         await RequireSample(sampleId);
         var processes = await _processes.ListBySample(sampleId);
-        return processes.Select(ToSummary).ToList();
+        if (processes.Count == 0)
+        {
+            return [];
+        }
+
+        // One call for the whole list (no N+1), for the names of the analysis types.
+        var infos = (await _requestedAnalyses.GetRequestedAnalyses(
+                processes.Select(p => p.RequestedAnalysisId).Distinct().ToList()))
+            .ToDictionary(i => i.RequestedAnalysisId);
+
+        return processes.Select(p => ToSummary(p, infos.GetValueOrDefault(p.RequestedAnalysisId))).ToList();
     }
 
     /// <summary>
@@ -212,7 +225,7 @@ public sealed class AnalysisProcessService
             .Take(pageSize)
             .Select(x => new WorklistItem(
                 x.Process.Id, x.Process.SampleId, x.Process.RequestedAnalysisId, x.Process.Status.ToString(),
-                x.Info!.Priority.ToString()))
+                x.Info!.Priority.ToString(), x.Info.AnalysisTypeCode, x.Info.AnalysisTypeName))
             .ToList();
     }
 
@@ -244,6 +257,8 @@ public sealed class AnalysisProcessService
         await _requestedAnalyses.GetRequestedAnalysis(requestedAnalysisId)
         ?? throw new NotFoundException($"Requested analysis {requestedAnalysisId} does not exist.");
 
-    private static ProcessSummary ToSummary(AnalysisProcess p) =>
-        new(p.Id, p.RequestedAnalysisId, p.EmployeeId, p.Status.ToString(), p.IsOpen, p.Result?.Id, p.Result?.Status.ToString());
+    /// <param name="info">The requested analysis as the Patient Portal knows it; null gives "?" for the type names.</param>
+    private static ProcessSummary ToSummary(AnalysisProcess p, RequestedAnalysisInfo? info) =>
+        new(p.Id, p.RequestedAnalysisId, p.EmployeeId, p.Status.ToString(), p.IsOpen, p.Result?.Id, p.Result?.Status.ToString(),
+            info?.AnalysisTypeCode ?? UnknownAnalysisType, info?.AnalysisTypeName ?? UnknownAnalysisType);
 }

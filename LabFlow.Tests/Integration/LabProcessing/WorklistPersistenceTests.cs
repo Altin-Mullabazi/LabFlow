@@ -30,6 +30,7 @@ public class WorklistPersistenceTests
     public async Task The_worklist_follows_priority_start_result_and_cancellation_in_the_Patient_Portal()
     {
         var (requestId, sampleId, routineAnalysis, urgentAnalysis) = await RequestWithRoutineAndUrgentAnalysis();
+        var (routineCode, urgentCode) = (await TypeCodeOf(routineAnalysis), await TypeCodeOf(urgentAnalysis));
         var technician = await _scenario.ActiveEmployee();
         var managerId = await TestEmployees.Create(_db, EmployeeRole.LabEmployee);
         var assign = _scenario.Service<AnalysisProcessService>(managerId, Roles.LabEmployee);
@@ -40,8 +41,8 @@ public class WorklistPersistenceTests
 
         Assert.Equal(
             [
-                new(urgentProcess, sampleId, urgentAnalysis, "Assigned", "Urgent"),
-                new(routineProcess, sampleId, routineAnalysis, "Assigned", "Routine")
+                new(urgentProcess, sampleId, urgentAnalysis, "Assigned", "Urgent", urgentCode, "Complete blood count"),
+                new(routineProcess, sampleId, routineAnalysis, "Assigned", "Routine", routineCode, "Complete blood count")
             ],
             await Worklist(technician));
 
@@ -84,6 +85,18 @@ public class WorklistPersistenceTests
         return (request.Id, sample.Id,
             request.Items.Single(i => i.AnalysisTypeId == routineType).Id,
             request.Items.Single(i => i.AnalysisTypeId == urgentType).Id);
+    }
+
+    /// <summary>The code of the analysis type of a requested analysis, read straight from the database.</summary>
+    private async Task<string> TypeCodeOf(int requestedAnalysisId)
+    {
+        await using var ctx = _db.NewContext();
+        var typeId = await ctx.Set<AnalysisRequest>()
+            .SelectMany(r => r.Items)
+            .Where(i => i.Id == requestedAnalysisId)
+            .Select(i => i.AnalysisTypeId)
+            .SingleAsync();
+        return await ctx.Set<AnalysisType>().Where(t => t.Id == typeId).Select(t => t.Code).SingleAsync();
     }
 
     private async Task CancelRequestInPatientPortal(int requestId)

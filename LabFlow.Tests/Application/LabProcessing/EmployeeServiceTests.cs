@@ -416,4 +416,94 @@ public class EmployeeServiceTests
             list.Select(d => (d.EmployeeId, d.IsActive, d.CanReopenAnalysis)));
         Assert.Empty(_journal.Entries);
     }
+
+    // GetMyProfile
+
+    [Theory]
+    [InlineData(Roles.Administrator, AdminId)]
+    [InlineData(Roles.Technician, TechnicianId)]
+    [InlineData(Roles.LabEmployee, NoAccountId)]
+    public async Task GetMyProfile_returns_the_caller_with_the_role_of_the_current_user_without_side_effects(
+        string role, int employeeId)
+    {
+        var employee = _employees.Saved.Single(e => e.Id == employeeId);
+        employee.UpdateProfile("Arta Krasniqi", employee.Email, "Biokimi");
+
+        var profile = await Service(FakeCurrentUser.Staff(employeeId, role)).GetMyProfile();
+
+        Assert.Equal(employeeId, profile.EmployeeId);
+        Assert.Equal("Arta Krasniqi", profile.FullName);
+        Assert.Equal(employee.Email, profile.Email);
+        Assert.Equal(role, profile.Role);
+        Assert.Equal("Biokimi", profile.Specialization);
+        Assert.Empty(profile.Permissions);
+        AssertNothingSaved();
+        Assert.Equal(0, _accounts.StateReads);
+    }
+
+    [Fact]
+    public async Task GetMyProfile_takes_the_role_and_permissions_from_the_current_user_not_from_the_employee_row()
+    {
+        // The current user is read from the account on every request; the stored role here is still Technician.
+        var profile = await Service(
+            FakeCurrentUser.Staff(TechnicianId, Roles.LabEmployee, Permissions.CanReopenAnalysis)).GetMyProfile();
+
+        Assert.Equal(Roles.LabEmployee, profile.Role);
+        Assert.Equal([Permissions.CanReopenAnalysis], profile.Permissions);
+    }
+
+    [Fact]
+    public async Task GetMyProfile_of_an_employee_that_does_not_exist_is_NotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => Service(FakeCurrentUser.Staff(999, Roles.Technician)).GetMyProfile());
+    }
+
+    [Theory]
+    [InlineData("Patient")]
+    [InlineData("Anonymous")]
+    public async Task GetMyProfile_is_forbidden_for_anyone_but_staff(string who)
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).GetMyProfile());
+    }
+
+    // ListActiveTechnicians
+
+    [Theory]
+    [InlineData(Roles.LabEmployee)]
+    [InlineData(Roles.Administrator)]
+    public async Task ListActiveTechnicians_lists_only_active_technicians_by_name_without_side_effects(string role)
+    {
+        _employees.Seed(50, EmployeeRole.Technician, fullName: "Zana Berisha", specialization: "Hematologji");
+        _employees.Seed(51, EmployeeRole.Technician, fullName: "Besa Gashi");
+        _employees.Seed(52, EmployeeRole.Technician, fullName: "Agon Inactive");
+        _employees.Seed(53, EmployeeRole.Technician, fullName: "Arben Noaccount");
+        _employees.Seed(54, EmployeeRole.LabEmployee, fullName: "Blerta Lab");
+        _accounts.Add(50, "zana@labflow.test", "pw", Roles.Technician);
+        _accounts.Add(51, "besa@labflow.test", "pw", Roles.Technician);
+        _accounts.Add(52, "agon@labflow.test", "pw", Roles.Technician).IsActive = false;
+        _accounts.Add(54, "blerta@labflow.test", "pw", Roles.LabEmployee);
+        _employees.Saved.Single(e => e.Id == TechnicianId).UpdateProfile("Drita Hoxha", "tech@labflow.test", null);
+
+        var list = await Service(FakeCurrentUser.Staff(AdminId, role)).ListActiveTechnicians();
+
+        Assert.Equal(
+            [
+                new TechnicianItem(51, "Besa Gashi", null),
+                new TechnicianItem(TechnicianId, "Drita Hoxha", null),
+                new TechnicianItem(50, "Zana Berisha", "Hematologji")
+            ],
+            list);
+        AssertNothingSaved();
+    }
+
+    [Theory]
+    [InlineData(Roles.Technician)]
+    [InlineData("Patient")]
+    [InlineData("Anonymous")]
+    public async Task ListActiveTechnicians_is_forbidden_for_others(string who)
+    {
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(User(who)).ListActiveTechnicians());
+        Assert.Equal(0, _accounts.StateReads);
+    }
 }

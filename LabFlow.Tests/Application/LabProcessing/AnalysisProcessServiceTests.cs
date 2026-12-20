@@ -466,10 +466,13 @@ public class AnalysisProcessServiceTests
 
         Assert.Equal(
             [
-                new(ProcessId, RequestedAnalysisId, TechnicianId, "Assigned", true, null, null),
-                new(ProcessId + 1, 12, TechnicianId, "Completed", true, 900, "Entered")
+                new(ProcessId, RequestedAnalysisId, TechnicianId, "Assigned", true, null, null,
+                    FakeRequestedAnalysisQuery.Code(RequestedAnalysisId), FakeRequestedAnalysisQuery.Name(RequestedAnalysisId)),
+                new(ProcessId + 1, 12, TechnicianId, "Completed", true, 900, "Entered", "?", "?") // 12 is unknown to the Patient Portal
             ],
             list);
+        var call = Assert.Single(_requestedAnalyses.BatchCalls);
+        Assert.Equal([RequestedAnalysisId, 12], call.Order());
         Assert.Empty(_journal.Entries);
         AssertNothingSaved();
     }
@@ -480,6 +483,7 @@ public class AnalysisProcessServiceTests
         SeedSample();
 
         Assert.Empty(await As(Roles.Technician).ListProcessesBySample(SampleId));
+        Assert.Empty(_requestedAnalyses.BatchCalls);
     }
 
     [Fact]
@@ -537,14 +541,28 @@ public class AnalysisProcessServiceTests
 
         Assert.Equal(
             [
-                new(71, SampleId, 102, "Processing", "Urgent"),
-                new(73, SampleId, 104, "Assigned", "Urgent"),
-                new(70, SampleId, 101, "Assigned", "Routine"),
-                new(72, SampleId, 103, "Assigned", "Routine")
+                new(71, SampleId, 102, "Processing", "Urgent", "A102", "Analysis 102"),
+                new(73, SampleId, 104, "Assigned", "Urgent", "A104", "Analysis 104"),
+                new(70, SampleId, 101, "Assigned", "Routine", "A101", "Analysis 101"),
+                new(72, SampleId, 103, "Assigned", "Routine", "A103", "Analysis 103")
             ],
             list);
         Assert.Equal(["ListRunningByEmployee"], _journal.Entries);
         AssertNothingSaved();
+    }
+
+    [Fact]
+    public async Task GetWorklist_takes_the_analysis_type_names_from_the_one_batch_call()
+    {
+        SeedWork(70, 101);
+        SeedWork(71, 102, ProcessStage.Processing);
+
+        var list = await AsTechnician().GetWorklist(TechnicianId, 1, 10);
+
+        Assert.Equal(
+            [(70, "A101", "Analysis 101"), (71, "A102", "Analysis 102")],
+            list.Select(i => (i.ProcessId, i.AnalysisTypeCode, i.AnalysisTypeName)));
+        Assert.Single(_requestedAnalyses.BatchCalls);
     }
 
     [Fact]
