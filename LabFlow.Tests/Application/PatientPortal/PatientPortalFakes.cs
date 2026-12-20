@@ -64,8 +64,12 @@ internal sealed class FakePatientRepository : IPatientRepository, IFakeStore
     }
 }
 
-internal sealed class FakeAnalysisTypeRepository : IAnalysisTypeRepository
+/// <summary>Analysis types in memory. Like EF, a type added gets its id only when the unit of work saves.</summary>
+internal sealed class FakeAnalysisTypeRepository : IAnalysisTypeRepository, IFakeStore
 {
+    private readonly List<AnalysisType> _pending = [];
+    private int _nextId = 900;
+
     public List<AnalysisType> Saved { get; } = [];
 
     /// <summary>The id lists passed to <see cref="GetByIds"/>, one per call.</summary>
@@ -95,8 +99,18 @@ internal sealed class FakeAnalysisTypeRepository : IAnalysisTypeRepository
 
     public Task Add(AnalysisType analysisType)
     {
-        Saved.Add(analysisType);
+        _pending.Add(analysisType);
         return Task.CompletedTask;
+    }
+
+    public void AssignIds()
+    {
+        foreach (var type in _pending)
+        {
+            Saved.Add(Ids.Set(type, _nextId++));
+        }
+
+        _pending.Clear();
     }
 }
 
