@@ -119,6 +119,23 @@ curl -X POST http://localhost:5025/api/staff/auth/login -H "Content-Type: applic
 
 Rivendosja e databazës: `docker compose down -v`, pastaj `docker compose up -d` dhe `dotnet run` përsëri.
 
+#### Të dhëna demo
+
+Profili `http` vendos edhe `Database__SeedDemoData=true`. Me këtë flamur, vetëm në mjedisin `Development` dhe vetëm
+kur databaza nuk ka asnjë pacient, në nisje (pas skemës dhe administratorit) shtohen të dhënat demo. Në çdo mjedis
+tjetër, ose pa flamurin, nuk shtohet asgjë. Nisja e dytë nuk ndryshon asgjë.
+
+- Stafi (fjalëkalimi i përbashkët `Demo-Pass-123!`, vetëm për zhvillim): `lab.demo@labflow.local` (LabEmployee),
+  `tech1.demo@labflow.local` dhe `tech2.demo@labflow.local` (Technician).
+- Analizat: Hemogram i plotë (CBC), Glukoza (GLU), Analiza e urinës (URI).
+- Pacientët (me telefon të verifikuar): `1234567890` ka një kërkesë të përfunduar dhe një raport të lëshuar
+  (`RPT-<viti>-00001`); `1987654321` ka një kërkesë në punë, pa raport.
+
+Hyrja në portal: hap `/portal`, shkruaj numrin personal `1234567890` dhe merr kodin njëpërdorimësh nga log-u i API-së
+(në `Development` dërguesi i SMS-ve e shkruan tekstin në log). Pastaj raporti shihet te `/portal/reports`.
+
+Rivendosja e të dhënave demo: `docker compose down -v`, `docker compose up -d` dhe `dotnet run` përsëri.
+
 ### Fronti (LabFlow.Web)
 
 Fronti React (Vite, TypeScript) ndodhet te `LabFlow.Web` dhe flet me `LabFlow.Api` vetëm me HTTP. Kërkon Node 20.19+

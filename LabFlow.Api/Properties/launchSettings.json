@@ -17,7 +17,8 @@
       "applicationUrl": "http://localhost:5025",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Database__InitializeOnStartup": "true"
+        "Database__InitializeOnStartup": "true",
+        "Database__SeedDemoData": "true"
       }
     },
     "https": {

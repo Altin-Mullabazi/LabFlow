@@ -19,6 +19,8 @@ namespace LabFlow.Infrastructure.Shared;
 /// only with a new database (<c>docker compose down -v</c>). The seed is idempotent and runs in one transaction: it
 /// never leaves an employee without an account or an account without an employee. Any failure (database not
 /// reachable, password rejected by the Identity policy) stops the startup; the password is never logged.
+/// Afterwards, only in the Development environment with <c>Database:SeedDemoData=true</c>, <see cref="DemoDataSeeder"/>
+/// adds the demo data to a database that has no patient yet.
 /// </summary>
 public sealed class DatabaseInitializer : IHostedService
 {
@@ -28,12 +30,16 @@ public sealed class DatabaseInitializer : IHostedService
     private readonly IServiceScopeFactory _scopes;
     private readonly IConfiguration _configuration;
     private readonly ILogger<DatabaseInitializer> _logger;
+    private readonly IHostEnvironment? _environment;
 
-    public DatabaseInitializer(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<DatabaseInitializer> logger)
+    public DatabaseInitializer(
+        IServiceScopeFactory scopes, IConfiguration configuration, ILogger<DatabaseInitializer> logger,
+        IHostEnvironment? environment = null)
     {
         _scopes = scopes;
         _configuration = configuration;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -55,13 +61,31 @@ public sealed class DatabaseInitializer : IHostedService
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
         {
             _logger.LogInformation("Administratori nuk u krijua: Admin:Email ose Admin:Password mungon");
+        }
+        else
+        {
+            var personalNumber = _configuration["Admin:PersonalNumber"] is { Length: > 0 } pn ? pn : DefaultPersonalNumber;
+            var fullName = _configuration["Admin:FullName"] is { Length: > 0 } fn ? fn : DefaultFullName;
+
+            await SeedAdministrator(scope.ServiceProvider, db, personalNumber, fullName, email);
+        }
+
+        await SeedDemoData(scope.ServiceProvider);
+    }
+
+    /// <summary>Development only, with Database:SeedDemoData=true; logs one line, and only when it created data.</summary>
+    private async Task SeedDemoData(IServiceProvider services)
+    {
+        if (_environment?.IsDevelopment() != true || !_configuration.GetValue("Database:SeedDemoData", false))
+        {
             return;
         }
 
-        var personalNumber = _configuration["Admin:PersonalNumber"] is { Length: > 0 } pn ? pn : DefaultPersonalNumber;
-        var fullName = _configuration["Admin:FullName"] is { Length: > 0 } fn ? fn : DefaultFullName;
-
-        await SeedAdministrator(scope.ServiceProvider, db, personalNumber, fullName, email);
+        if (await services.GetRequiredService<DemoDataSeeder>().Seed())
+        {
+            _logger.LogInformation("Demo data created. Patient personal numbers: {First}, {Second}; staff password: {Password}",
+                DemoDataSeeder.FirstPatientPersonalNumber, DemoDataSeeder.SecondPatientPersonalNumber, DemoDataSeeder.DemoPassword);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
