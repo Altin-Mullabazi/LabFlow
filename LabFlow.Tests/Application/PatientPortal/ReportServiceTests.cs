@@ -1,5 +1,6 @@
 using LabFlow.Application.LabProcessing.Queries;
 using LabFlow.Application.PatientPortal.Dtos;
+using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.PatientPortal.Services;
 using LabFlow.Application.Shared.Auth;
 using LabFlow.Application.Shared.Exceptions;
@@ -35,6 +36,8 @@ public class ReportServiceTests
     private readonly FakeEventPublisher _events;
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeAuditLog _audit;
+    private readonly FakePatientRepository _patients = new();
+    private readonly FakeSmsSender _sms = new();
 
     public ReportServiceTests()
     {
@@ -47,7 +50,7 @@ public class ReportServiceTests
     }
 
     private ReportService Service(ICurrentUser user) =>
-        new(_reports, _requests, _progress, _results, _numbers, _events, _unitOfWork, new FixedClock(Now), user, _audit);
+        new(_reports, _requests, _patients, _progress, _results, _numbers, _sms, _events, _unitOfWork, new FixedClock(Now), user, _audit);
 
     private ReportService As(string role) => Service(FakeCurrentUser.Staff(LabEmployeeId, role));
 
@@ -102,7 +105,7 @@ public class ReportServiceTests
     public static TheoryData<string, string> WrongCallers()
     {
         var data = new TheoryData<string, string>();
-        foreach (var operation in new[] { "IssueReport", "RevokeReport", "GetRequestReports" })
+        foreach (var operation in new[] { "IssueReport", "RevokeReport", "GetRequestReports", "ResendReportNotification" })
         {
             foreach (var who in new[] { Roles.Technician, "Patient", "Anonymous" })
             {
@@ -126,6 +129,7 @@ public class ReportServiceTests
             "IssueReport" => () => service.IssueReport(RequestId),
             "RevokeReport" => () => service.RevokeReport(issued.Id),
             "GetRequestReports" => () => service.GetRequestReports(RequestId),
+            "ResendReportNotification" => () => service.ResendReportNotification(issued.Id),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
 
@@ -136,6 +140,7 @@ public class ReportServiceTests
         Assert.Empty(_results.Calls);
         Assert.Equal(0, _numbers.Calls);
         Assert.False(request.TouchRequested);
+        Assert.Empty(_sms.Sent);
         Assert.Equal(ReportStatus.Issued, issued.Status);
     }
 
@@ -363,5 +368,64 @@ public class ReportServiceTests
     public async Task GetRequestReports_of_an_unknown_request_is_NotFound()
     {
         await Assert.ThrowsAsync<NotFoundException>(() => AsLabEmployee().GetRequestReports(999));
+    }
+
+    // ResendReportNotification
+
+    private Report SeedIssuedReportOfPatient(bool phoneVerified)
+    {
+        SeedRequest();
+        var patient = _patients.Seed(PatientId);
+        if (phoneVerified) patient.VerifyPhone(Now.AddDays(-10));
+        return SeedReport(ReportStatus.Issued);
+    }
+
+    [Fact]
+    public async Task ResendReportNotification_sends_the_notification_to_the_patient_and_audits_it()
+    {
+        var report = SeedIssuedReportOfPatient(phoneVerified: true);
+
+        await AsLabEmployee().ResendReportNotification(report.Id);
+
+        var sms = Assert.Single(_sms.Sent);
+        Assert.Equal((_patients.Saved.Single().Phone, ReportIssuedHandler.NotificationText), (sms.To, sms.Message));
+        Assert.Equal(("Report.ResendNotification", nameof(Report), (int?)report.Id, (string?)null), Assert.Single(_audit.Entries));
+        Assert.Equal([$"Audit Report.ResendNotification {report.Id}", "SaveChanges"], _journal.Entries);
+        Assert.Equal(ReportStatus.Issued, report.Status);
+    }
+
+    [Fact]
+    public async Task ResendReportNotification_of_an_unknown_report_is_NotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => AsLabEmployee().ResendReportNotification(999));
+
+        Assert.Empty(_sms.Sent);
+        AssertNothingSavedOrPublished();
+    }
+
+    [Theory]
+    [InlineData(ReportStatus.Revoked)]
+    [InlineData(ReportStatus.Draft)]
+    public async Task ResendReportNotification_of_a_report_that_is_not_issued_is_a_Conflict(ReportStatus status)
+    {
+        SeedIssuedReportOfPatient(phoneVerified: true);
+        var report = SeedReport(status, id: 860);
+
+        await Assert.ThrowsAsync<ConflictException>(() => AsLabEmployee().ResendReportNotification(report.Id));
+
+        Assert.Empty(_sms.Sent);
+        AssertNothingSavedOrPublished();
+    }
+
+    [Fact]
+    public async Task ResendReportNotification_with_an_unverified_phone_is_a_Conflict()
+    {
+        var report = SeedIssuedReportOfPatient(phoneVerified: false);
+
+        var e = await Assert.ThrowsAsync<ConflictException>(() => AsLabEmployee().ResendReportNotification(report.Id));
+
+        Assert.Equal("The patient's phone is not verified.", e.Message);
+        Assert.Empty(_sms.Sent);
+        AssertNothingSavedOrPublished();
     }
 }

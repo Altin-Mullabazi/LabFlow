@@ -1,4 +1,5 @@
 using LabFlow.Application.LabProcessing.Queries;
+using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.PatientPortal.Dtos;
 using LabFlow.Application.PatientPortal.Ports;
 using LabFlow.Application.Shared;
@@ -11,7 +12,7 @@ using LabFlow.Domain.Shared;
 namespace LabFlow.Application.PatientPortal.Services;
 
 /// <summary>
-/// Issuing, revoking and listing reports by laboratory staff (DDD 1.4, 1.10, 1.11). Every operation checks the
+/// Issuing, revoking and listing reports and resending their notification by laboratory staff (DDD 1.4, 1.10, 1.11). Every operation checks the
 /// caller's role first. Changes are saved through <see cref="IUnitOfWork"/> with their audit row; domain events are
 /// published only after the change is saved, never inside the transaction. Lab Processing is read only through
 /// <see cref="IAnalysisProgressQuery"/> and <see cref="IResultQuery"/> (rule M2).
@@ -22,9 +23,11 @@ public sealed class ReportService
 
     private readonly IReportRepository _reports;
     private readonly IAnalysisRequestRepository _requests;
+    private readonly IPatientRepository _patients;
     private readonly IAnalysisProgressQuery _progress;
     private readonly IResultQuery _results;
     private readonly IReportNumberGenerator _numbers;
+    private readonly ISmsSender _sms;
     private readonly IEventPublisher _events;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClock _clock;
@@ -34,9 +37,11 @@ public sealed class ReportService
     public ReportService(
         IReportRepository reports,
         IAnalysisRequestRepository requests,
+        IPatientRepository patients,
         IAnalysisProgressQuery progress,
         IResultQuery results,
         IReportNumberGenerator numbers,
+        ISmsSender sms,
         IEventPublisher events,
         IUnitOfWork unitOfWork,
         IClock clock,
@@ -45,9 +50,11 @@ public sealed class ReportService
     {
         _reports = reports;
         _requests = requests;
+        _patients = patients;
         _progress = progress;
         _results = results;
         _numbers = numbers;
+        _sms = sms;
         _events = events;
         _unitOfWork = unitOfWork;
         _clock = clock;
@@ -127,6 +134,35 @@ public sealed class ReportService
             ?? throw new NotFoundException($"Report {reportId} does not exist.");
         report.Revoke();
         _audit.Record("Report.Revoke", nameof(Report), report.Id);
+        await _unitOfWork.SaveChanges();
+    }
+
+    /// <summary>
+    /// Sends the "report ready" SMS of an issued report again, e.g. when the first one was lost (DDD 1.11). The message
+    /// is queued before the audit row is saved; the text never contains results.
+    /// </summary>
+    public async Task ResendReportNotification(int reportId)
+    {
+        StaffRoleGuard.Require(_currentUser, ManageRoles);
+
+        var report = await _reports.GetById(reportId)
+            ?? throw new NotFoundException($"Report {reportId} does not exist.");
+        if (report.Status != ReportStatus.Issued)
+        {
+            throw new ConflictException($"Report {reportId} is not issued; its notification cannot be sent.");
+        }
+
+        var request = await _requests.GetById(report.RequestId)
+            ?? throw new NotFoundException($"Request {report.RequestId} does not exist.");
+        var patient = await _patients.GetById(request.PatientId)
+            ?? throw new NotFoundException($"Patient {request.PatientId} does not exist.");
+        if (!patient.IsPhoneVerified)
+        {
+            throw new ConflictException("The patient's phone is not verified.");
+        }
+
+        await _sms.Send(patient.Phone, ReportIssuedHandler.NotificationText);
+        _audit.Record("Report.ResendNotification", nameof(Report), report.Id);
         await _unitOfWork.SaveChanges();
     }
 

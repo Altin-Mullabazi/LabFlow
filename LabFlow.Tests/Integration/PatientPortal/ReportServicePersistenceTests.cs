@@ -1,5 +1,6 @@
 using LabFlow.Application.LabProcessing.Queries;
 using LabFlow.Application.LabProcessing.Services;
+using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.PatientPortal.Ports;
 using LabFlow.Application.PatientPortal.Services;
 using LabFlow.Application.Shared;
@@ -8,7 +9,10 @@ using LabFlow.Application.Shared.Exceptions;
 using LabFlow.Domain.LabProcessing.Enums;
 using LabFlow.Domain.PatientPortal.Entities;
 using LabFlow.Domain.PatientPortal.Enums;
+using LabFlow.Domain.PatientPortal.Events;
+using LabFlow.Infrastructure.PatientPortal;
 using LabFlow.Infrastructure.Shared;
+using LabFlow.Tests.Application.PatientPortal;
 using LabFlow.Tests.Integration.Concurrency;
 using LabFlow.Tests.Integration.LabProcessing;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +30,7 @@ public class ReportServicePersistenceTests
 {
     private readonly PostgreSqlFixture _db;
     private readonly LabProcessingScenario _scenario;
+    private readonly FakeSmsSender _sms = new();
 
     public ReportServicePersistenceTests(PostgreSqlFixture db)
     {
@@ -39,7 +44,7 @@ public class ReportServicePersistenceTests
         var (requestId, resultId, managerId) = await ValidatedRequest();
         var versionBefore = (await LoadRequest(requestId)).Version;
 
-        var reportId = await _scenario.Service<ReportService>(managerId, Roles.LabEmployee).IssueReport(requestId);
+        var reportId = await ReportServiceIn(_scenario.Scope(managerId, Roles.LabEmployee)).IssueReport(requestId);
 
         await using var check = _db.NewContext();
         var report = await check.Set<Report>().AsNoTracking().Include("_resultLinks").SingleAsync(r => r.Id == reportId);
@@ -55,9 +60,40 @@ public class ReportServicePersistenceTests
         var audit = await check.Set<AuditEntry>().AsNoTracking().SingleAsync(e => e.Action == "Report.Issue" && e.EntityId == reportId);
         Assert.Equal((nameof(Report), (int?)managerId), (audit.EntityType, audit.EmployeeId));
 
-        var listed = await _scenario.Service<ReportService>(managerId, Roles.LabEmployee).GetRequestReports(requestId);
+        var listed = await ReportServiceIn(_scenario.Scope(managerId, Roles.LabEmployee)).GetRequestReports(requestId);
         Assert.Equal([reportId], listed.Select(r => r.ReportId));
         Assert.Equal([resultId], listed[0].ResultIds);
+    }
+
+    [Fact]
+    public async Task IssueReport_through_the_real_publisher_sends_exactly_one_SMS_to_a_verified_patient()
+    {
+        var (requestId, _, managerId) = await ValidatedRequest();
+        await using (var ctx = _db.NewContext())
+        {
+            var patientId = (await ctx.Set<AnalysisRequest>().SingleAsync(r => r.Id == requestId)).PatientId;
+            (await ctx.Set<Patient>().SingleAsync(p => p.Id == patientId)).VerifyPhone(_scenario.Now);
+            await ctx.SaveChangesAsync();
+        }
+
+        await ReportServiceIn(_scenario.Scope(managerId, Roles.LabEmployee), events: RealPublisherWithReportIssuedHandler())
+            .IssueReport(requestId);
+
+        Assert.Equal(ReportIssuedHandler.NotificationText, Assert.Single(_sms.Sent).Message);
+    }
+
+    /// <summary>The real InProcessEventPublisher with only ReportIssuedHandler, sending through <see cref="_sms"/>.</summary>
+    private IEventPublisher RealPublisherWithReportIssuedHandler()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<LabFlowDbContext>(_ => _db.NewContext());
+        services.AddSingleton<ISmsSender>(_sms);
+        services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
+        services.AddPatientPortalInfrastructure();
+        services.AddEventHandler<ReportIssued, ReportIssuedHandler>();
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true })
+            .GetRequiredService<IEventPublisher>();
     }
 
     [Fact]
@@ -69,8 +105,8 @@ public class ReportServicePersistenceTests
         using var barrier = new Barrier(2);
         using var scopeA = _scenario.Scope(managerId, Roles.LabEmployee);
         using var scopeB = _scenario.Scope(managerId, Roles.LabEmployee);
-        var a = ReportServiceWithBarrier(scopeA, barrier);
-        var b = ReportServiceWithBarrier(scopeB, barrier);
+        var a = ReportServiceIn(scopeA, barrier);
+        var b = ReportServiceIn(scopeB, barrier);
 
         var outcomes = await Task.WhenAll(
             Task.Run(() => LabProcessingScenario.Capture(() => a.IssueReport(requestId))),
@@ -98,7 +134,7 @@ public class ReportServicePersistenceTests
         using var barrier = new Barrier(2);
         using var issueScope = _scenario.Scope(managerId, Roles.LabEmployee);
         using var reopenScope = _scenario.Scope(adminId, Roles.Administrator, inner => new BarrierAuditLog(inner, barrier));
-        var issue = ReportServiceWithBarrier(issueScope, barrier);
+        var issue = ReportServiceIn(issueScope, barrier);
         var reopen = reopenScope.ServiceProvider.GetRequiredService<AnalysisRequestService>();
 
         var outcomes = await Task.WhenAll(
@@ -167,17 +203,23 @@ public class ReportServicePersistenceTests
         return await ctx.Set<AnalysisRequest>().AsNoTracking().Include(r => r.Items).SingleAsync(r => r.Id == requestId);
     }
 
-    /// <summary>The real service of the scope, but its number generator waits for the other caller first.</summary>
-    private static ReportService ReportServiceWithBarrier(IServiceScope scope, Barrier barrier)
+    /// <summary>
+    /// The real service of the scope with a fake SMS sender (the scenario registers none). With a barrier, its number
+    /// generator waits for the other caller first; <paramref name="events"/> replaces the scenario's fake publisher.
+    /// </summary>
+    private ReportService ReportServiceIn(IServiceScope scope, Barrier? barrier = null, IEventPublisher? events = null)
     {
         var sp = scope.ServiceProvider;
+        var numbers = sp.GetRequiredService<IReportNumberGenerator>();
         return new ReportService(
             sp.GetRequiredService<IReportRepository>(),
             sp.GetRequiredService<IAnalysisRequestRepository>(),
+            sp.GetRequiredService<IPatientRepository>(),
             sp.GetRequiredService<IAnalysisProgressQuery>(),
             sp.GetRequiredService<IResultQuery>(),
-            new BarrierNumberGenerator(sp.GetRequiredService<IReportNumberGenerator>(), barrier),
-            sp.GetRequiredService<IEventPublisher>(),
+            barrier is null ? numbers : new BarrierNumberGenerator(numbers, barrier),
+            _sms,
+            events ?? sp.GetRequiredService<IEventPublisher>(),
             sp.GetRequiredService<IUnitOfWork>(),
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<ICurrentUser>(),

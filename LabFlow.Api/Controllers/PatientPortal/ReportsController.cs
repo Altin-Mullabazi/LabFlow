@@ -40,4 +40,11 @@ public sealed class ReportsController : ControllerBase
         await _reports.RevokeReport(id);
         return NoContent();
     }
+
+    [HttpPost("api/reports/{id:int}/resend-notification")]
+    public async Task<IActionResult> ResendReportNotification(int id)
+    {
+        await _reports.ResendReportNotification(id);
+        return NoContent();
+    }
 }

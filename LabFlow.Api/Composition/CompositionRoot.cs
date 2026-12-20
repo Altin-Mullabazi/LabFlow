@@ -3,6 +3,7 @@ using LabFlow.Application.LabProcessing;
 using LabFlow.Application.PatientPortal;
 using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Domain.LabProcessing.Events;
+using LabFlow.Domain.PatientPortal.Events;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using LabFlow.Application.Shared;
 using LabFlow.Infrastructure.LabProcessing;
@@ -49,6 +50,7 @@ public static class CompositionRoot
         services.AddEventHandler<SampleReceived, SampleReceivedHandler>();
         services.AddEventHandler<AnalysisStarted, AnalysisProgressHandler>();
         services.AddEventHandler<ResultValidated, AnalysisProgressHandler>();
+        services.AddEventHandler<ReportIssued, ReportIssuedHandler>();
 
         return services;
     }

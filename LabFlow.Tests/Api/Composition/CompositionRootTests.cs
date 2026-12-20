@@ -2,6 +2,7 @@ using LabFlow.Api.Composition;
 using LabFlow.Application.PatientPortal.Handlers;
 using LabFlow.Application.Shared;
 using LabFlow.Domain.LabProcessing.Events;
+using LabFlow.Domain.PatientPortal.Events;
 using LabFlow.Infrastructure.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,7 +54,8 @@ public class CompositionRootTests
             [
                 (typeof(SampleReceived), typeof(SampleReceivedHandler)),
                 (typeof(AnalysisStarted), typeof(AnalysisProgressHandler)),
-                (typeof(ResultValidated), typeof(AnalysisProgressHandler))
+                (typeof(ResultValidated), typeof(AnalysisProgressHandler)),
+                (typeof(ReportIssued), typeof(ReportIssuedHandler))
             ],
             provider.GetServices<EventHandlerRegistration>()
                 .Where(r => r.HandlerType.Namespace == typeof(SampleReceivedHandler).Namespace)
